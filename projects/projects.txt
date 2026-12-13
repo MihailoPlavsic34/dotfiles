@@ -1,0 +1,18 @@
+# Every repo under ~/projects: <path> <git url> <clone on new machine: yes|no>
+# bin/clone-projects clones the `yes` rows; `no` rows are an index to re-clone by hand.
+
+# oss — upstream clones, re-clone on demand
+oss/flux2                                    https://github.com/fluxcd/flux2.git                                      no
+oss/terraform-provider-flux                  https://github.com/fluxcd/terraform-provider-flux.git                    no
+oss/terraform-aws-eks                        https://github.com/terraform-aws-modules/terraform-aws-eks.git           no
+oss/docker-wait-for-dependencies             https://github.com/dadarek/docker-wait-for-dependencies.git              no
+oss/atlantis                                 https://github.com/runatlantis/atlantis.git                              no
+oss/terragrunt                               https://github.com/gruntwork-io/terragrunt.git                           no
+oss/terragrunt-infrastructure-live-example   https://github.com/gruntwork-io/terragrunt-infrastructure-live-example.git no
+oss/ghostty                                  https://github.com/ghostty-org/ghostty.git                               no
+oss/learn-terraform-provision-eks-cluster    https://github.com/hashicorp/learn-terraform-provision-eks-cluster.git   no
+oss/postgres-operator-examples               git@github.com:MihailoPlavsic34/postgres-operator-examples.git           no
+
+# archive — own repos, pushed, inactive
+archive/ana-simple-js-server                 git@github.com:MihailoPlavsic34/ana-simple-js-server.git                no
+archive/simple-python-server                 git@gitlab.com:mihailoplavsic34/simple-python-server.git                no

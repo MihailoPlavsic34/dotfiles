@@ -23,8 +23,9 @@ subagent.
 When a command is blocked, pick one of two asks. Batch them: list every command the task will
 need in one message, so the user answers once.
 
-**Ask for a one-time run**: the user types `! <command>` and the output lands in the session.
-Use this for anything that changes the system or runs rarely:
+**Ask for a one-time run in a separate terminal.** Give the exact command for the user to run
+outside the agent. Do not suggest `! <command>`: it runs through the same lean-ctx gate and is
+refused too. Use this for anything that changes the system or runs rarely:
 - installing software: `install`, `apt`, `sudo`, `curl … | sh`, `chsh`, `snap`
 - deleting outside a project, or rewriting git history
 - anything that reads or writes credentials (`aws configure`, `gh auth`, key files)
