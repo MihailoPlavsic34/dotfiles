@@ -11,7 +11,6 @@ export AWS_SSO_ROLE="<admin-permission-set-name>"   # e.g. AdministratorAccess
 # platform/infra input: account root emails become plus-addresses of this (you+aws-backup@…).
 export TF_VAR_owner_email="<you@example.com>"
 
-# `backup` (Deep Archive photo/video backups). Bucket lives in the personal-backup account.
-export BACKUP_BUCKET="<backup-bucket-name>"
-# export BACKUP_PROFILE="backup"    # SSO profile used by backup (default: backup)
-# export BACKUP_REGION="us-east-1"  # cheapest Deep Archive region
+# `backup` (platform/infra/bin/backup) needs no settings; optional overrides:
+# export BACKUP_PROFILE="backup"    # SSO profile (default: backup)
+# export BACKUP_BUCKET="…"          # default: personal-backup-<account id of the profile>

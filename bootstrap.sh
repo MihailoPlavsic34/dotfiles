@@ -163,6 +163,8 @@ github_auth() {
 run_project_scripts() {
     local bin="$HOME/projects/bin"
     if gh auth status >/dev/null 2>&1; then "$bin/clone-projects"; else log "skip clone (gh not logged in)"; fi
+    local backup="$HOME/projects/platform/infra/bin/backup"
+    [[ -x $backup ]] && ln -sfn "$backup" "$BIN/backup"
     "$bin/aws-config-sync"
     if [[ -t 0 ]] && "$HOME/bin/aws-sso-login" org-admin; then
         "$bin/sops-key-sync"

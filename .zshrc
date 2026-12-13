@@ -52,6 +52,9 @@ export NVM_DIR="$HOME/.nvm"
 # setup fzf
 if command -v fzf >/dev/null; then source <(fzf --zsh); elif [ -f ~/.fzf.zsh ]; then source ~/.fzf.zsh; fi
 
+# setup tenv
+export TENV_AUTO_INSTALL=true
+
 # zsh_hacks
 bindkey "5C" forward-word
 bindkey "5D" backward-word
