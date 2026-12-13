@@ -33,7 +33,8 @@ SOFTWARE.
 
 ## pstack by Lauren Tan (cursor/plugins)
 
-Used in: unslop, tdd.
+Used in: unslop, tdd, principle-prove-it-works, principle-sequence-verifiable-units,
+principle-test-behavior-not-implementation, verify-recipe.
 Source: https://github.com/cursor/plugins/tree/main/pstack
 
 ```
