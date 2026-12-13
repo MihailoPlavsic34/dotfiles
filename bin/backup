@@ -15,11 +15,14 @@ EXCLUDES=(Thumbs.db desktop.ini .DS_Store)
 
 usage() {
     cat <<'EOF'
-backup put  [--dry-run] <folder> [name]     tar <folder> into Deep Archive as <name>.tar
-backup ls   [name]                          list archives (or the files inside one)
-backup get  [--dry-run] [--tier Bulk|Standard] [--days N] <name> [dest]
-                                            1st run: request restore; once ready: download + verify
-backup cost <size>                          estimate for a size, e.g. 200G, 1T
+backup put  [--dry-run|--yes] <folder> [name]   tar <folder> into Deep Archive as <name>.tar
+backup ls   [name]                              list archives (or the files inside one)
+backup get  [--dry-run|--yes] [--tier Bulk|Standard] [--days N] <name> [dest]
+                                                1st run: request restore; once ready: download + verify
+backup cost <size>                              estimate for a size, e.g. 200G, 1T
+
+put and get always print what they will do and what it costs, then ask [y/N]; only y proceeds.
+--dry-run stops after the preview; --yes skips the question (needed when not on a terminal).
 
 <folder> may be a Windows path (D:\Storage\Media\Maldivi 2026). <name> defaults to the folder
 name in lowercase-dashes and may contain '/' to group archives (trips/maldivi-2026).
@@ -146,8 +149,10 @@ head_object() {
 
 need_bucket() { [[ -n $BUCKET ]] || die "set BACKUP_BUCKET in ~/.zshrc.local"; }
 
+# Asks "$1 [y/N]" after the preview; $2=1 (--yes) skips the question. No terminal and no --yes: no.
 confirm() {
-    [[ -t 0 ]] || return 0
+    [[ ${2:-0} == 1 ]] && return 0
+    [[ -t 0 ]] || die "no terminal to confirm on; re-run with --yes"
     read -r -p "$1 [y/N] " reply
     [[ $reply == [yY]* ]]
 }
@@ -155,9 +160,15 @@ confirm() {
 # --- subcommands ----------------------------------------------------------------------------------
 
 cmd_put() {
-    local dry=0
-    [[ ${1:-} == --dry-run ]] && { dry=1; shift; }
-    [[ $# -ge 1 ]] || die "usage: backup put [--dry-run] <folder> [name]"
+    local dry=0 yes=0
+    while [[ ${1:-} == --* ]]; do
+        case $1 in
+            --dry-run) dry=1; shift ;;
+            --yes) yes=1; shift ;;
+            *) die "unknown option $1" ;;
+        esac
+    done
+    [[ $# -ge 1 ]] || die "usage: backup put [--dry-run|--yes] <folder> [name]"
     local src name
     src=$(to_unix_path "$1")
     [[ -d $src ]] || die "not a folder: $src"
@@ -178,7 +189,7 @@ cmd_put() {
     cost_lines "$(prices)" put "$bytes" Bulk 7 | print_costs
     ((dry)) && { echo "dry run: nothing uploaded"; return; }
     need_bucket
-    confirm "upload?" || die "cancelled"
+    confirm "upload $(human "$bytes") to s3://$BUCKET/$key?" "$yes" || die "cancelled, nothing uploaded"
 
     local tmp; tmp=$(mktemp -d)
     (cd "$src" && find . "${excl[@]}" -type f -printf '%TY-%Tm-%Td %TH:%TM\t%s\t%P\n' | sort -t$'\t' -k3) >"$tmp/list"
@@ -217,10 +228,11 @@ cmd_ls() {
 }
 
 cmd_get() {
-    local dry=0 tier=Bulk days=7
+    local dry=0 yes=0 tier=Bulk days=7
     while [[ ${1:-} == --* ]]; do
         case $1 in
             --dry-run) dry=1; shift ;;
+            --yes) yes=1; shift ;;
             --tier) tier=$2; shift 2 ;;
             --days) days=$2; shift 2 ;;
             *) die "unknown option $1" ;;
@@ -240,7 +252,7 @@ cmd_get() {
         echo "cost (AWS list prices, $REGION):"
         cost_lines "$(prices)" restore "$bytes" "$tier" "$days" | print_costs
         ((dry)) && { echo "dry run: no restore requested"; return; }
-        confirm "request restore?" || die "cancelled"
+        confirm "request $tier restore of $name?" "$yes" || die "cancelled, no restore requested"
         aws s3api restore-object --region "$REGION" --bucket "$BUCKET" --key "$key" \
             --restore-request "{\"Days\":$days,\"GlacierJobParameters\":{\"Tier\":\"$tier\"}}"
         echo "restore requested; run the same command again once it is ready"
@@ -252,6 +264,7 @@ cmd_get() {
         cost_lines "$(prices)" download "$bytes" "$tier" "$days" | print_costs
         echo "into     $(realpath -m "$dest")  (existing files are never overwritten)"
         ((dry)) && { echo "dry run: nothing downloaded"; return; }
+        confirm "download and unpack $name?" "$yes" || die "cancelled, nothing downloaded"
         mkdir -p "$dest"
         local tmp want; tmp=$(mktemp -d)
         aws s3 cp "s3://$BUCKET/$key" - --region "$REGION" |
