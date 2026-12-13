@@ -13,59 +13,17 @@ matching file is opened, through symlinks in `~/.claude/rules/`; the `paths:` fr
 | Guide | Read before |
 |---|---|
 | `guides/terraform.md` | writing or reviewing Terraform/OpenTofu/Terragrunt (`*.tf`, `*.hcl`, `*.tfvars`), and any commit touching infra |
+| `guides/lean-ctx.md` | asking the user after lean-ctx refused a command, path or edit |
 
 A guide is the short form; each names the full source to read when a case isn't covered.
 
 Always, guide or not: never commit `*.tfstate*`, secrets or emails; never delete a local state file
 without asking; run gitleaks on staged changes before every commit.
 
-## Shell commands and the lean-ctx allowlist
+## Shell: lean-ctx and AWS
 
-Shell commands run through lean-ctx, which blocks any command not on its allowlist
-(`shell_allowlist_extra` in `~/.config/lean-ctx/config.toml`). A block is deliberate. Never edit
-that config yourself, and never get a blocked command done another way: no copying instead of
-`install`, no `$VAR` or wrapper script as the command name, no interpreter `-c` one-liners, no
-subagent.
-
-This covers **anything lean-ctx refuses or withholds**: blocked commands, refused paths, and
-withheld edits (e.g. a `ctx_patch` answered with "content withheld"). Stop and ask the user, who
-allows or denies it. Never redo the same change with another tool (`sed -i`, `printf >>`, a native
-edit) to get past the refusal.
-
-When a command is blocked, pick one of two asks. Batch them: list every command the task will
-need in one message, so the user answers once.
-
-**Ask for a one-time run in a separate terminal.** Give the exact command for the user to run
-outside the agent. Do not suggest `! <command>`: it runs through the same lean-ctx gate and is
-refused too. Use this for anything that changes the system or runs rarely:
-- installing software: `install`, `apt`, `sudo`, `curl … | sh`, `chsh`, `snap`
-- deleting outside a project, or rewriting git history
-- anything that reads or writes credentials (`aws configure`, `gh auth`, key files)
-- one-off migrations
-
-**Ask to allowlist** with `lean-ctx allow <cmd>`: only for tools that are read-only or confined
-to the project, and that will be run repeatedly. Examples: linters, scanners (`gitleaks`), build
-and test runners, `tofu`. The allowlist is per command, not per subcommand, so allowlisting `tofu`
-also allows `tofu apply`. Say so when asking. Every `apply` or destroy still needs the user's
-explicit go-ahead.
-
-If unsure, ask for a one-time run. An allowlist entry is permanent.
-
-### AWS CLI
-
-`aws` is on the lean-ctx allowlist so the CLI can run at all. The real guard is the per-action
-rules in `~/.claude/settings.json`: a short list of read-only `Bash(aws <tool> <action> *)`
-allows, plus `ask` for every other `aws` call. Those rules only gate the native Bash tool, so
-**always run `aws` through native Bash, never through `ctx_shell`**, which would skip them.
-Don't call read actions that return secret values (`secretsmanager get-secret-value`,
-`ssm get-parameter --with-decryption`) without asking first.
-
-### Other lean-ctx limits worth not rediscovering
-
-- `cwd` must be inside a project. `~` itself and `/mnt/c/...` are refused. For home-dir git
-  repos, use `git -C ~ …` from a project cwd.
-- Write commands literally. A variable expanding to a command name is refused.
-- Inline interpreter code (`python3 -c`) is refused. Write a script file in the session
-  scratchpad, then run it.
-- A refused pipeline runs **none** of its segments. Check for side effects before assuming a
-  partial run.
+- Shell commands run through lean-ctx. When it refuses anything (a command, a path, an edit), stop,
+  read `guides/lean-ctx.md`, and ask the user; reaching the same result another way is off limits.
+- Run `aws` through native Bash only: the per-action allow/ask rules in `~/.claude/settings.json`
+  gate that tool and `ctx_shell` would skip them. Ask before any call that returns secret values
+  (`secretsmanager get-secret-value`, `ssm get-parameter --with-decryption`).
