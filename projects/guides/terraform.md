@@ -50,7 +50,10 @@ A repo's own `AGENTS.md` wins where it differs (e.g. Terragrunt generating provi
 - Use separate attachment resources over inline blocks (`aws_s3_bucket_versioning`,
   `aws_vpc_security_group_ingress_rule`, `aws_iam_role_policy_attachment`); inline and separate
   management of one object fight forever.
-- Tag everything taggable; shared tags go in the provider's `default_tags`.
+- Tag everything taggable; shared tags go in the provider's `default_tags`. The AWS page lists a
+  full set (`Name`, `AppId`, `AppRole`, `AppPurpose`, `Environment`, `Project`, `CostCenter`) for
+  cost attribution; we defer it until there are enough projects to need it, and tag only for
+  tracing back to the code (`managed-by`, `repo`, `unit`).
 - AWS provider 6: one provider covers several regions via the resource's `region` argument. Lock
   each provider to its account with `allowed_account_ids`.
 
