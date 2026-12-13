@@ -1,6 +1,8 @@
 ---
 name: unslop
 description: Rules that cut AI tells from prose people will read. Use when writing or editing docs, AGENTS.md, guides, READMEs, skills, commit messages, and issue or PR bodies, and when the user runs /unslop on a piece of text.
+paths:
+  - "**/*.md"
 ---
 
 # Unslop

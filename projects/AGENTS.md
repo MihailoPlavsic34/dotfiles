@@ -31,6 +31,8 @@ without asking; run gitleaks on staged changes before every commit.
   can read the `SKILL.md` files directly): `grill-me`, `to-spec`, `to-tickets`, `implement`,
   `tdd` (the verify loop, pointing to the `principle-*` and `verify-recipe` skills), `triage`,
   `handoff`, `unslop` (prose rules), `fleet`.
+- Before writing a commit message, issue, PR body or any doc, load the `unslop` skill (it also
+  loads by itself as a rule whenever a `.md` file is opened).
 
 ## Shell: lean-ctx and AWS
 
