@@ -127,12 +127,14 @@ install_tmux_plugins() {
     tmux kill-session -t bootstrap-tpm 2>/dev/null || true
 }
 
+# A headless start installs the plugins (vim.pack, at the nvim-pack-lock.json revisions), then
+# waits for the nvim config to install tree-sitter-cli and the base treesitter parsers.
 install_nvim_plugins() {
-    git_pinned https://github.com/wbthomason/packer.nvim.git "$PACKER_NVIM_REF" \
-        "$HOME/.local/share/nvim/site/pack/packer/start/packer.nvim"
-    log "nvim plugins (PackerSync)"
-    timeout 600 "$BIN/nvim" --headless -c 'autocmd User PackerComplete quitall' -c 'PackerSync' >/dev/null 2>&1 ||
-        log "PackerSync reported errors; open nvim and run :PackerSync to see them"
+    log "nvim plugins (vim.pack) + treesitter parsers"
+    timeout 600 "$BIN/nvim" --headless \
+        -c 'lua vim.wait(300000, function() return vim.g.mihailo_ts_ready end, 500)' \
+        -c 'qa' >/dev/null 2>&1 ||
+        log "nvim setup reported errors; open nvim and check :messages"
 }
 
 # Creates ~/.zshrc.local (untracked machine-local values) from the template once.

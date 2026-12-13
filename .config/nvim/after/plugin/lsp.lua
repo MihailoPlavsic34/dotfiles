@@ -1,91 +1,41 @@
-local lsp_zero = require('lsp-zero')
-
-require('mason').setup({})
+-- LSP on the built-in vim.lsp (nvim 0.11+): Mason installs the servers and mason-lspconfig enables every
+-- installed one; nvim-lspconfig supplies their base configs, merged with the overrides below.
+-- IO: Mason downloads missing servers on interactive start (mason-lspconfig skips this when headless).
+-- Neovim already maps K, [d, ]d, grn, gra, grr, gri, grt, gO and <C-s> on attach; the rest is in LspAttach.
+require('mason').setup({
+	registries = {
+		'lua:mihailo.mason-registry',
+		'github:mason-org/mason-registry',
+	},
+})
 require('mason-lspconfig').setup({
-	ensure_installed = { 'pylsp', 'rust_analyzer', 'yamlls', 'dockerls', 'bashls', 'terraformls', 'gopls', 'html', 'htmx', 'ts_ls', 'jsonls', 'sqls' },
-	handlers = {
-		lsp_zero.default_setup,
+	ensure_installed = {
+		'pyright', 'rust_analyzer', 'yamlls', 'dockerls', 'bashls', 'terraformls', 'terragrunt_ls',
+		'gopls', 'html', 'htmx', 'ts_ls', 'jsonls', 'sqls', 'lua_ls',
 	},
 })
 
-vim.lsp.config['lua_ls'] = {
-	-- Command and arguments to start the server.
-	cmd = { 'lua-language-server' },
-	-- Filetypes to automatically attach to.
-	filetypes = { 'lua' },
-	-- Sets the "workspace" to the directory where any of these files is found.
-	-- Files that share a root directory will reuse the LSP server connection.
-	-- Nested lists indicate equal priority, see |vim.lsp.Config|.
-	root_markers = { { '.luarc.json', '.luarc.jsonc' }, '.git' },
-	-- Specific settings to send to the server. The schema is server-defined.
-	-- Example: https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json
-	settings = {
-		Lua = {
-			runtime = {
-				-- Tell the language server which version of Lua you're using
-				-- (most likely LuaJIT in the case of Neovim)
-				version = 'LuaJIT',
-			},
-			diagnostics = {
-				-- Get the language server to recognize the `vim` global
-				globals = {
-					'vim',
-					'require'
-				},
-			},
-			workspace = {
-				-- Make the server aware of Neovim runtime files
-				library = vim.api.nvim_get_runtime_file("", true),
-			},
-			-- Do not send telemetry data containing a randomized but unique identifier
-			telemetry = {
-				enable = false,
-			},
-		},
-	}
-}
-vim.lsp.enable('lua_ls')
+vim.lsp.config('*', {
+	capabilities = require('cmp_nvim_lsp').default_capabilities(),
+})
 
-vim.lsp['terraformls'] = {
+vim.lsp.config('terraformls', {
 	init_options = {
 		experimentalFeatures = {
 			prefillRequiredFields = true,
 		},
-	}
-}
-vim.lsp.enable('terraformls')
+	},
+})
 
-vim.lsp.enable('sqls')
 vim.lsp.config('sqls', {
 	cmd = { 'sqls', '-config', './.sqls.yaml' },
 })
 
-
-vim.lsp['pylsp'] = {
-	settings = {
-		pylsp = {
-			plugins = {
-				flake8 = {
-					enabled = true,
-					extendIgnore = { 'E501' }
-				},
-				pycodestyle = {
-					enabled = false
-				},
-				autopep8 = {
-					enabled = true
-				}
-			}
-		}
-	}
-}
-vim.lsp.enable('pylsp')
-
-vim.lsp['yamlls'] = {
+vim.lsp.config('yamlls', {
 	settings = {
 		yaml = {
 			schemaStore = {
-				enable = true
+				enable = true,
 			},
 			schemas = {
 				["http://json.schemastore.org/github-workflow"] = ".github/workflows/*",
@@ -104,35 +54,35 @@ vim.lsp['yamlls'] = {
 				"*flow*.{yml,yaml}",
 				["https://raw.githubusercontent.com/josa42/jsonschema-bitbucket-pipelines/master/schema/bitbucket-pipeline.schema.json"] =
 				"*bitbucket*.{yml,yaml}",
-				kubernetes = "*.yaml",
+				kubernetes = "**/k8s/**/*.{yml,yaml}",
 			},
 		},
-	}
-}
-vim.lsp.enable('yamlls')
+	},
+})
 
-lsp_zero.on_attach(function(client, bufnr)
-	-- see :help lsp-zero-keybindings
-	-- to learn the available actions
-	lsp_zero.default_keymaps({ buffer = bufnr })
-	local opts = { buffer = bufnr, remap = false }
-	vim.keymap.set("n", "gd", function() vim.lsp.buf.definition() end, opts)
-	vim.keymap.set("n", "K", function() vim.lsp.buf.hover() end, opts)
-	vim.keymap.set("n", "<leader>vws", function() vim.lsp.buf.workspace_symbol() end, opts)
-	vim.keymap.set("n", "<leader>vd", function() vim.diagnostic.open_float() end, opts)
-	vim.keymap.set("n", "<leader>vca", function() vim.lsp.buf.code_action() end, opts)
-	vim.keymap.set("n", "<leader>vrr", function() vim.lsp.buf.references() end, opts)
-	vim.keymap.set("n", "<leader>vrn", function() vim.lsp.buf.rename() end, opts)
-	vim.keymap.set("i", "<C-h>", function() vim.lsp.buf.signature_help() end, opts)
-end)
-
-local cmp = require('cmp')
-local cmp_select = { behavior = cmp.SelectBehavior.Select }
-local _ = lsp_zero.defaults.cmp_mappings({
-	['<C-p>'] = cmp.mapping.select_prev_item(cmp_select),
-	['<C-n>'] = cmp.mapping.select_next_item(cmp_select),
-	['<C-y>'] = cmp.mapping.confirm({ select = true }),
-	["<C-Space>"] = cmp.mapping.complete(),
+vim.api.nvim_create_autocmd('LspAttach', {
+	group = vim.api.nvim_create_augroup('mihailo_lsp_attach', { clear = true }),
+	callback = function(ev)
+		local map = function(mode, lhs, rhs, desc)
+			vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc })
+		end
+		map('n', 'gd', vim.lsp.buf.definition, 'Go to definition')
+		map('n', 'gD', vim.lsp.buf.declaration, 'Go to declaration')
+		map('n', 'gi', vim.lsp.buf.implementation, 'Go to implementation')
+		map('n', 'go', vim.lsp.buf.type_definition, 'Go to type definition')
+		map('n', 'gr', vim.lsp.buf.references, 'Go to references')
+		map('n', 'gs', vim.lsp.buf.signature_help, 'Signature help')
+		map('n', 'gl', vim.diagnostic.open_float, 'Show diagnostic')
+		map('n', '<F2>', vim.lsp.buf.rename, 'Rename symbol')
+		map({ 'n', 'x' }, '<F3>', function() vim.lsp.buf.format({ async = true }) end, 'Format')
+		map({ 'n', 'x' }, '<F4>', vim.lsp.buf.code_action, 'Code action')
+		map('n', '<leader>vws', vim.lsp.buf.workspace_symbol, 'Workspace symbol')
+		map('n', '<leader>vd', vim.diagnostic.open_float, 'Show diagnostic')
+		map('n', '<leader>vca', vim.lsp.buf.code_action, 'Code action')
+		map('n', '<leader>vrr', vim.lsp.buf.references, 'References')
+		map('n', '<leader>vrn', vim.lsp.buf.rename, 'Rename symbol')
+		map('i', '<C-h>', vim.lsp.buf.signature_help, 'Signature help')
+	end,
 })
 
 vim.diagnostic.config({
