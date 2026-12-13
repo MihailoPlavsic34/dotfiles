@@ -1,0 +1,12 @@
+#!/bin/sh
+# Inside tmux: open nvim with the directory's saved session (Session.vim) and add three windows.
+# IO: drives the current tmux session.
+[ -n "$TMUX" ] || exit 0
+
+current_session=$(tmux display-message -p '#S')
+current_window=$(tmux display-message -p '#I')
+
+tmux send-keys -t "$current_session" "nvim -S Session.vim" C-m
+tmux neww; tmux neww; tmux neww
+
+tmux select-window -t "$current_window"

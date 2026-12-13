@@ -1,0 +1,14 @@
+# apt packages for bootstrap.sh (Ubuntu 24.04). One per line; anything version-sensitive is
+# pinned in versions.env instead.
+build-essential
+ca-certificates
+curl
+direnv
+gh
+git
+jq
+ripgrep
+tmux
+unzip
+xclip
+zsh

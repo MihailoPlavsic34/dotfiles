@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Sets up an Ubuntu 24.04 machine from this dotfiles repo checked out in ~. Safe to re-run: every
+# step checks before acting. In: setup/apt.txt, setup/versions.env.
+# IO: sudo apt, network downloads (sha256-verified), writes ~/.local, ~/.nvm, ~/.tmux, nvim's
+# plugin dir, login shell; runs gh auth and ~/projects/bin/* interactively when needed.
+set -euo pipefail
+
+OPT="$HOME/.local/opt"
+BIN="$HOME/.local/bin"
+# shellcheck source=setup/versions.env
+source "$HOME/setup/versions.env"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+# Installs the packages from setup/apt.txt that are not installed yet.
+install_apt() {
+    local wanted missing=()
+    mapfile -t wanted < <(grep -v -E '^\s*(#|$)' "$HOME/setup/apt.txt")
+    for p in "${wanted[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
+    [[ ${#missing[@]} -eq 0 ]] && return
+    log "apt: ${missing[*]}"
+    sudo apt-get update -qq
+    sudo apt-get install -y -qq "${missing[@]}"
+}
+
+# Downloads url ($1) to file ($3); fails unless its sha256 equals $2.
+fetch_verified() {
+    curl -fsSL --retry 3 -o "$3" "$1"
+    echo "$2  $3" | sha256sum -c --quiet -
+}
+
+# Unpacks a pinned artifact into ~/.local/opt/<name>-<version> once, then links the given
+# binaries (paths relative to the unpacked dir) into ~/.local/bin.
+# In: name version url sha256 bin_path...
+install_tool() {
+    local name=$1 version=$2 url=$3 sha=$4
+    shift 4
+    local dest="$OPT/$name-$version"
+    if [[ ! -d $dest ]]; then
+        log "$name $version"
+        local tmp file
+        tmp=$(mktemp -d)
+        file="$tmp/${url##*/}"
+        fetch_verified "$url" "$sha" "$file"
+        rm -rf "$dest.partial" && mkdir -p "$dest.partial"
+        case $file in
+        *.tar.gz) tar -xzf "$file" -C "$dest.partial" ;;
+        *.zip) unzip -q "$file" -d "$dest.partial" ;;
+        *) install -m 0755 "$file" "$dest.partial/$name" ;;
+        esac
+        mv "$dest.partial" "$dest"
+        rm -rf "$tmp"
+    fi
+    mkdir -p "$BIN"
+    for rel in "$@"; do ln -sfn "$dest/$rel" "$BIN/${rel##*/}"; done
+}
+
+# AWS CLI ships its own installer; it goes to ~/.local/opt/aws-cli with links in ~/.local/bin.
+install_awscli() {
+    if "$BIN/aws" --version 2>/dev/null | grep -q "aws-cli/$AWSCLI_VERSION "; then return; fi
+    log "aws-cli $AWSCLI_VERSION"
+    local tmp
+    tmp=$(mktemp -d)
+    fetch_verified "$AWSCLI_URL" "$AWSCLI_SHA256" "$tmp/awscli.zip"
+    unzip -q "$tmp/awscli.zip" -d "$tmp"
+    "$tmp/aws/install" -i "$OPT/aws-cli" -b "$BIN" --update >/dev/null
+    rm -rf "$tmp"
+}
+
+install_tools() {
+    install_tool nvim "$NVIM_VERSION" "$NVIM_URL" "$NVIM_SHA256" nvim-linux-x86_64/bin/nvim
+    install_tool starship "$STARSHIP_VERSION" "$STARSHIP_URL" "$STARSHIP_SHA256" starship
+    install_tool fzf "$FZF_VERSION" "$FZF_URL" "$FZF_SHA256" fzf
+    install_tool tofu "$TOFU_VERSION" "$TOFU_URL" "$TOFU_SHA256" tofu
+    install_tool gitleaks "$GITLEAKS_VERSION" "$GITLEAKS_URL" "$GITLEAKS_SHA256" gitleaks
+    install_tool go "$GO_VERSION" "$GO_URL" "$GO_SHA256" go/bin/go go/bin/gofmt
+    install_tool uv "$UV_VERSION" "$UV_URL" "$UV_SHA256" \
+        uv-x86_64-unknown-linux-gnu/uv uv-x86_64-unknown-linux-gnu/uvx
+    install_tool sops "$SOPS_VERSION" "$SOPS_URL" "$SOPS_SHA256" sops
+    install_tool age "$AGE_VERSION" "$AGE_URL" "$AGE_SHA256" age/age age/age-keygen
+    install_tool kubectl "$KUBECTL_VERSION" "$KUBECTL_URL" "$KUBECTL_SHA256" kubectl
+    install_tool helm "$HELM_VERSION" "$HELM_URL" "$HELM_SHA256" linux-amd64/helm
+    install_tool flux "$FLUX_VERSION" "$FLUX_URL" "$FLUX_SHA256" flux
+    install_awscli
+}
+
+# Clones url ($1) into dir ($3) if missing and checks out ref ($2).
+git_pinned() {
+    local url=$1 ref=$2 dir=$3
+    [[ -d $dir/.git ]] || git clone -q "$url" "$dir"
+    if [[ $(git -C "$dir" rev-parse HEAD) != $(git -C "$dir" rev-parse -q --verify "$ref^{commit}" || true) ]]; then
+        git -C "$dir" fetch -q --tags origin
+        git -C "$dir" -c advice.detachedHead=false checkout -q "$ref"
+    fi
+}
+
+install_node() {
+    if [[ -d $HOME/.nvm && ! -d $HOME/.nvm/.git ]]; then
+        log "~/.nvm exists without git; leaving it as is"
+    else
+        git_pinned https://github.com/nvm-sh/nvm.git "$NVM_REF" "$HOME/.nvm"
+    fi
+    set +u
+    # shellcheck source=/dev/null
+    source "$HOME/.nvm/nvm.sh"
+    nvm ls "$NODE_VERSION" >/dev/null 2>&1 || { log "node $NODE_VERSION"; nvm install "$NODE_VERSION" >/dev/null; }
+    nvm alias default "$NODE_VERSION" >/dev/null
+    set -u
+}
+
+# tpm lives in ~/.tmux/plugins (tmux.conf runs it from there); plugins install under
+# ~/.config/tmux/plugins. install_plugins needs a running server to read tmux.conf.
+install_tmux_plugins() {
+    git_pinned https://github.com/tmux-plugins/tpm.git "$TPM_REF" "$HOME/.tmux/plugins/tpm"
+    tmux new-session -d -s bootstrap-tpm 2>/dev/null || true
+    "$HOME/.tmux/plugins/tpm/bin/install_plugins" >/dev/null
+    tmux kill-session -t bootstrap-tpm 2>/dev/null || true
+}
+
+install_nvim_plugins() {
+    git_pinned https://github.com/wbthomason/packer.nvim.git "$PACKER_NVIM_REF" \
+        "$HOME/.local/share/nvim/site/pack/packer/start/packer.nvim"
+    log "nvim plugins (PackerSync)"
+    timeout 600 "$BIN/nvim" --headless -c 'autocmd User PackerComplete quitall' -c 'PackerSync' >/dev/null 2>&1 ||
+        log "PackerSync reported errors; open nvim and run :PackerSync to see them"
+}
+
+set_login_shell() {
+    [[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]] && return
+    log "login shell -> zsh"
+    chsh -s "$(command -v zsh)"
+}
+
+# Logs gh in (it can create and upload an SSH key), then moves the dotfiles remote to SSH.
+github_auth() {
+    if ! gh auth status >/dev/null 2>&1; then
+        [[ -t 0 ]] || { log "skip gh auth (no terminal)"; return; }
+        gh auth login --git-protocol ssh --web
+    fi
+    git -C "$HOME" remote set-url origin git@github.com:MihailoPlavsic34/dotfiles.git
+}
+
+run_project_scripts() {
+    local clone="$HOME/projects/bin/clone-projects" awscfg="$HOME/projects/bin/aws-config-sync"
+    if [[ -x $clone ]] && gh auth status >/dev/null 2>&1; then "$clone"; fi
+    if [[ -x $awscfg ]]; then "$awscfg"; fi
+}
+
+main() {
+    install_apt
+    install_tools
+    install_node
+    install_tmux_plugins
+    install_nvim_plugins
+    set_login_shell
+    github_auth
+    run_project_scripts
+    log "done. Manual steps left:"
+    echo "  - aws sso login --sso-session me       (once platform/infra exists)"
+    echo "  - restore the SOPS age key to ~/.config/sops/age/keys.txt (never in git)"
+    echo "  - open a new terminal so zsh, PATH and direnv take effect"
+}
+
+main "$@"

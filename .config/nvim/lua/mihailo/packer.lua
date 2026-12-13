@@ -6,6 +6,10 @@ vim.cmd [[packadd packer.nvim]]
 return require('packer').startup(function(use)
 	-- Packer can manage itself
 	use 'wbthomason/packer.nvim'
+	use('m4xshen/autoclose.nvim')
+	use {
+		'nvim-mini/mini.nvim', tag = '*'
+	}
 
 	use {
 		'nvim-telescope/telescope.nvim', tag = '0.1.5',
@@ -43,7 +47,7 @@ return require('packer').startup(function(use)
 			{ 'hrsh7th/cmp-cmdline' },
 			{ 'saadparwaiz1/cmp_luasnip' },
 			{ 'L3MON4D3/LuaSnip' },
-			{ "rafamadriz/friendly-snippets" }
+			{ "rafamadriz/friendly-snippets" },
 		}
 	}
 

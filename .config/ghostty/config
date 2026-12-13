@@ -63,3 +63,14 @@ window-step-resize = false
 background-blur-radius = 15
 window-padding-balance = true
 confirm-close-surface = false
+
+# keyboard — Windows-style word editing
+# Terminals disagree on what ctrl+backspace sends (most send ^H, some ^?), so neither
+# reaches zsh as "delete a word". ESC+DEL is what zsh binds to backward-kill-word.
+keybind = ctrl+backspace=text:\x1b\x7f
+keybind = alt+backspace=text:\x1b\x7f
+# forward word delete: ESC+d is kill-word in zsh/readline
+keybind = ctrl+delete=esc:d
+keybind = alt+delete=esc:d
+# whole-line, matching the Windows/readline pair
+keybind = ctrl+shift+backspace=text:\x15

@@ -1,19 +1,45 @@
-*
+# Home-directory dotfiles repo: ignore everything, then allowlist what is tracked.
+# Anchor every pattern with a leading / or it also matches at deeper levels. To track a file in
+# a subdirectory: un-ignore the dir, re-ignore its contents, un-ignore the file (see /.config/).
+# Check with: git -C ~ check-ignore -v <path>
+/*
 
-!dependencies.txt
-!.pre-commit-config.yaml
-!.zshrc
+!/.gitignore
+!/README.md
+!/bootstrap.sh
+!/.zshrc
+!/.pre-commit-config.yaml
 
-!.config/
-.config/*
-!.config/nvim/
-!.config/nvim/**
-!.config/tmux/
-!.config/ghostty
-!.config/ghostty/config
-!.config/tmux/tmux.conf
-!.config/starship.toml
+!/bin/
+!/setup/
 
-.gitignore
+!/.config/
+/.config/*
+!/.config/nvim/
+!/.config/tmux/
+/.config/tmux/*
+!/.config/tmux/tmux.conf
+!/.config/ghostty/
+/.config/ghostty/*
+!/.config/ghostty/config
+!/.config/starship.toml
+
+!/.claude/
+/.claude/*
+!/.claude/CLAUDE.md
+
+!/projects/
+/projects/*
+!/projects/AGENTS.md
+!/projects/CLAUDE.md
+!/projects/projects.txt
+!/projects/bin/
+!/projects/.skills/
+
+# never tracked, even inside allowlisted dirs
+Session.vim
 .exrc
-*vim
+/.config/nvim/plugin/packer_compiled.lua
+*.tfstate*
+*.tfvars
+.env

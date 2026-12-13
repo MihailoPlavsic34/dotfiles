@@ -13,7 +13,7 @@ repos:
         args: ["--unsafe"] # Instead of loading the files, simply parse them for syntax
       - id: mixed-line-ending
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.18.0 # Specify the desired version of Gitleaks
+    rev: v8.30.1
     hooks:
       - id: gitleaks
   - repo: https://github.com/google/yamlfmt

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Pick a directory with fzf (or take $1) and attach/switch to a tmux session named after it.
+# Candidates: ~/projects/*, the repos inside its group dirs (see ~/projects/AGENTS.md), ~/.config/*.
+# IO: reads the filesystem, starts or switches tmux sessions.
+set -euo pipefail
+
+groups=(platform apps labs oss archive)
+
+list_candidates() {
+    local root="$HOME/projects"
+    find "$root" -mindepth 1 -maxdepth 1 -type d -not -name '.*'
+    for g in "${groups[@]}"; do
+        [[ -d "$root/$g" ]] && find "$root/$g" -mindepth 1 -maxdepth 1 -type d -not -name '.*'
+    done
+    find "$HOME/.config" -mindepth 1 -maxdepth 1 -type d
+    echo "$HOME"
+}
+
+if [[ $# -eq 1 ]]; then
+    selected=$1
+else
+    selected=$(list_candidates | fzf) || exit 0
+fi
+[[ -z $selected ]] && exit 0
+
+selected_name=$(basename "$selected" | tr . _)
+
+if [[ -z ${TMUX:-} ]] && ! pgrep -x tmux >/dev/null; then
+    exec tmux new-session -s "$selected_name" -c "$selected"
+fi
+
+if ! tmux has-session -t="$selected_name" 2>/dev/null; then
+    tmux new-session -ds "$selected_name" -c "$selected"
+fi
+
+if [[ -z ${TMUX:-} ]]; then
+    exec tmux attach -t "$selected_name"
+fi
+tmux switch-client -t "$selected_name"

@@ -1,0 +1,49 @@
+# ~/projects — workspace instructions for agents
+
+Root of all local projects. Rules here apply to every repo below; a repo's own `AGENTS.md` adds to
+them and wins on conflict. Layout, project index and infra conventions: see the sections added as
+the workspace migration lands (`projects.yaml`, `platform/infra`).
+
+## Terraform / OpenTofu state never goes into git
+
+`*.tfstate*` and `*.tfvars` files stay local only. They hold passwords, keys and certs in plain
+text. Every repo's `.gitignore` covers both patterns. Before any commit or push, check with
+`git check-ignore -v <file>`. Never delete a local state file without asking: it may be the only
+record of live resources. New infra uses the remote S3 backend, so this applies to legacy local
+state.
+
+## Shell commands and the lean-ctx allowlist
+
+Shell commands run through lean-ctx, which blocks any command not on its allowlist
+(`shell_allowlist_extra` in `~/.config/lean-ctx/config.toml`). A block is deliberate. Never edit
+that config yourself, and never get a blocked command done another way: no copying instead of
+`install`, no `$VAR` or wrapper script as the command name, no interpreter `-c` one-liners, no
+subagent.
+
+When a command is blocked, pick one of two asks. Batch them: list every command the task will
+need in one message, so the user answers once.
+
+**Ask for a one-time run**: the user types `! <command>` and the output lands in the session.
+Use this for anything that changes the system or runs rarely:
+- installing software: `install`, `apt`, `sudo`, `curl … | sh`, `chsh`, `snap`
+- deleting outside a project, or rewriting git history
+- anything that reads or writes credentials (`aws configure`, `gh auth`, key files)
+- one-off migrations
+
+**Ask to allowlist** with `lean-ctx allow <cmd>`: only for tools that are read-only or confined
+to the project, and that will be run repeatedly. Examples: linters, scanners (`gitleaks`), build
+and test runners, `tofu`. The allowlist is per command, not per subcommand, so allowlisting `tofu`
+also allows `tofu apply`. Say so when asking. Every `apply` or destroy still needs the user's
+explicit go-ahead.
+
+If unsure, ask for a one-time run. An allowlist entry is permanent.
+
+### Other lean-ctx limits worth not rediscovering
+
+- `cwd` must be inside a project. `~` itself and `/mnt/c/...` are refused. For home-dir git
+  repos, use `git -C ~ …` from a project cwd.
+- Write commands literally. A variable expanding to a command name is refused.
+- Inline interpreter code (`python3 -c`) is refused. Write a script file in the session
+  scratchpad, then run it.
+- A refused pipeline runs **none** of its segments. Check for side effects before assuming a
+  partial run.
