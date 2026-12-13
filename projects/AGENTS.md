@@ -30,7 +30,8 @@ without asking; run gitleaks on staged changes before every commit.
 - Skills in `~/projects/.skills/` (linked into `~/.claude/skills/` by `bootstrap.sh`; other agents
   can read the `SKILL.md` files directly): `grill-me`, `to-spec`, `to-tickets`, `implement`,
   `diagnose` (bugs: cause before fix), `tdd` (the verify loop, pointing to the `principle-*` and
-  `verify-recipe` skills), `spec-review` (diff against the ticket), `triage`, `handoff`,
+  `verify-recipe` skills), `spec-review` (diff against the ticket), `arena` (two attempts,
+  rubric-scored), `interrogate` (adversarial review, proven findings only), `triage`, `handoff`,
   `unslop` (prose rules), `fleet`.
 - Before writing a commit message, issue, PR body or any doc, load the `unslop` skill (it also
   loads by itself as a rule whenever a `.md` file is opened).
