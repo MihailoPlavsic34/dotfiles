@@ -118,9 +118,10 @@ install_mcp_gopls() {
     "$BIN/go" install "github.com/hloiseau/mcp-gopls/v2/cmd/mcp-gopls@$MCP_GOPLS_VERSION"
 }
 
-# Claude Code setup that lives outside the tracked files: skill links, and the user-scope MCP
-# servers in ~/.claude.json (added once each). claude.ai connectors (Gmail, Drive, Calendar, Docs)
-# come with the account login. Rules, CLAUDE.md and ~/.config/lean-ctx/config.toml are tracked.
+# Claude Code setup that lives outside the tracked files: skill links, the user-scope MCP servers
+# in ~/.claude.json, and the plugins settings.json enables (each added once). claude.ai connectors
+# (Gmail, Drive, Calendar, Docs) come with the account login. CLAUDE.md, settings.json, rules and
+# ~/.config/lean-ctx/config.toml are tracked; lean-ctx's plugin marketplace is its claude-mod dir.
 setup_claude() {
     mkdir -p "$HOME/.claude/skills"
     local skill
@@ -134,6 +135,13 @@ setup_claude() {
         "$claude" mcp add -s user mcp-gopls -- "$HOME/go/bin/mcp-gopls"
     "$claude" mcp get opentofu >/dev/null 2>&1 ||
         "$claude" mcp add -s user --transport http opentofu https://mcp.opentofu.org/mcp
+    "$BIN/lean-ctx" claude-mod status 2>/dev/null | grep -q ': installed' ||
+        "$BIN/lean-ctx" claude-mod install
+    local installed plugin
+    installed=$("$claude" plugin list 2>/dev/null)
+    for plugin in lean-ctx@lean-ctx pyright-lsp@claude-plugins-official pane-notify@pane-notify; do
+        grep -qF "$plugin" <<<"$installed" || "$claude" plugin install "$plugin"
+    done
 }
 
 # Clones url ($1) into dir ($3) if missing and checks out ref ($2).

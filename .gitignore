@@ -31,6 +31,7 @@
 !/.claude/
 /.claude/*
 !/.claude/CLAUDE.md
+!/.claude/settings.json
 !/.claude/rules/
 
 !/projects/

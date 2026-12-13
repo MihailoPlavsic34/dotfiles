@@ -1,0 +1,207 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__lean-ctx__ctx_read",
+      "mcp__lean-ctx__ctx_search",
+      "mcp__lean-ctx__ctx_tree",
+      "mcp__lean-ctx__ctx_overview",
+      "mcp__lean-ctx__ctx_plan",
+      "mcp__lean-ctx__ctx_metrics",
+      "mcp__lean-ctx__ctx_compress",
+      "mcp__lean-ctx__ctx_session",
+      "mcp__lean-ctx__ctx_knowledge",
+      "mcp__lean-ctx__ctx_graph",
+      "mcp__lean-ctx__ctx_retrieve",
+      "mcp__lean-ctx__ctx_provider",
+      "mcp__lean-ctx__ctx_shell",
+      "mcp__lean-ctx__shell",
+      "mcp__lean-ctx__ctx_glob",
+      "mcp__lean-ctx__ctx_compose",
+      "mcp__lean-ctx__ctx_call",
+      "mcp__lean-ctx__ctx_patch",
+      "mcp__lean-ctx__ctx_preload",
+      "mcp__lean-ctx__ctx_discover",
+      "mcp__lean-ctx__ctx_delta",
+      "mcp__lean-ctx__ctx_edit",
+      "mcp__lean-ctx__ctx_dedup",
+      "mcp__lean-ctx__ctx_context",
+      "mcp__lean-ctx__ctx_outline",
+      "mcp__lean-ctx__ctx_callgraph",
+      "mcp__lean-ctx__ctx_cost",
+      "mcp__lean-ctx__ctx_heatmap",
+      "mcp__lean-ctx__ctx_gain",
+      "mcp__lean-ctx__ctx_expand",
+      "mcp__lean-ctx__ctx_pack",
+      "mcp__lean-ctx__ctx_artifacts",
+      "mcp__lean-ctx__ctx_proof",
+      "mcp__lean-ctx__ctx_verify",
+      "mcp__lean-ctx__ctx_execute",
+      "mcp__lean-ctx__ctx_feedback",
+      "mcp__lean-ctx__ctx_control",
+      "mcp__lean-ctx__ctx_discover_tools",
+      "mcp__lean-ctx__ctx_radar",
+      "mcp__lean-ctx__ctx_compress_memory",
+      "mcp__lean-ctx__ctx_load_tools",
+      "mcp__lean-ctx__ctx",
+      "Bash(aws sts get-caller-identity *)",
+      "Bash(aws pricing *)",
+      "Bash(aws ec2 describe-regions *)",
+      "Bash(aws ec2 describe-instances *)",
+      "Bash(aws ec2 describe-nat-gateways *)",
+      "Bash(aws ec2 describe-addresses *)",
+      "Bash(aws ec2 describe-volumes *)",
+      "Bash(aws ec2 describe-vpcs *)",
+      "Bash(aws elbv2 describe-load-balancers *)",
+      "Bash(aws eks list-clusters *)",
+      "Bash(aws rds describe-db-instances *)",
+      "Bash(aws iam list-users *)",
+      "Bash(aws iam list-access-keys *)",
+      "Bash(aws s3api list-buckets *)",
+      "Bash(aws organizations describe-organization *)",
+      "Bash(aws sso-admin list-instances *)",
+      "Bash(aws organizations list-accounts *)",
+      "Bash(aws organizations list-roots *)",
+      "Bash(aws organizations list-policies *)",
+      "Bash(aws sso-admin list-permission-sets *)",
+      "Bash(aws identitystore list-users *)",
+      "Bash(aws s3api list-objects-v2 *)"
+    ],
+    "ask": [
+      "Bash(aws *)"
+    ],
+    "deny": [
+      "Grep",
+      "Glob"
+    ]
+  },
+  "model": "opus",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|mcp__lean-ctx__ctx_read|mcp__lean_ctx__ctx_read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook read-dedup"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook rewrite"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|read|ReadFile|read_file|View|view|Grep|grep|Search|search|ListFiles|list_files|ListDirectory|list_directory|Glob|glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook redirect"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/mihailo/.local/bin/lean-ctx hook observe"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "/home/mihailo/.local/bin/lean-ctx statusline",
+    "padding": 0
+  },
+  "enabledPlugins": {
+    "lean-ctx@lean-ctx": true,
+    "pyright-lsp@claude-plugins-official": true,
+    "pane-notify@pane-notify": true
+  },
+  "extraKnownMarketplaces": {
+    "lean-ctx": {
+      "source": {
+        "source": "directory",
+        "path": "/home/mihailo/.local/share/lean-ctx/claude-mod"
+      }
+    },
+    "pane-notify": {
+      "source": {
+        "source": "github",
+        "repo": "T-MSD/pane-notify"
+      }
+    }
+  },
+  "modelSettings": {
+    "claude-sonnet-5-5": {
+      "effortLevel": "low"
+    }
+  },
+  "tui": "fullscreen",
+  "preferredNotifChannel": "terminal_bell",
+  "agentPushNotifEnabled": true
+}

@@ -26,6 +26,8 @@ skip (YAGNI) → reuse codebase → stdlib → native platform → installed dep
 Never skip: validation, security, error handling.
 <!-- /lean-ctx-solution -->
 
+When lean-ctx refuses anything, or a task needs commands that are not allowlisted, read ~/guides/lean-ctx.md first.
+
 ## Code style
 
 ### Comments live at the top, and are short
