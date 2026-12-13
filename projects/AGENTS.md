@@ -4,13 +4,17 @@ Root of all local projects. Rules here apply to every repo below; a repo's own `
 them and wins on conflict. Layout, project index and infra conventions: see the sections added as
 the workspace migration lands (`projects.yaml`, `platform/infra`).
 
-## Terraform / OpenTofu state never goes into git
+## Terraform / OpenTofu: state never goes into git, tfvars do (without secrets)
 
-`*.tfstate*` and `*.tfvars` files stay local only. They hold passwords, keys and certs in plain
-text. Every repo's `.gitignore` covers both patterns. Before any commit or push, check with
-`git check-ignore -v <file>`. Never delete a local state file without asking: it may be the only
-record of live resources. New infra uses the remote S3 backend, so this applies to legacy local
-state.
+`*.tfstate*` files stay local only: state holds passwords, keys and certs in plain text. Every
+repo's `.gitignore` covers them; before any commit or push, check with `git check-ignore -v`.
+Never delete a local state file without asking: it may be the only record of live resources. New
+infra uses the remote S3 backend, so this applies to legacy local state.
+
+`*.tfvars` **are committed** (regions, names, sizes, account layout), so CI can run the same
+config later. They must never contain secrets. Secrets go in `TF_VAR_*` env vars (from
+`~/.zshrc.local`, later CI secrets), or a `secrets.auto.tfvars` that stays gitignored, or SOPS.
+Personal data (emails) is treated like a secret. Run gitleaks on staged changes before every commit.
 
 ## Shell commands and the lean-ctx allowlist
 

@@ -1,9 +1,10 @@
 # Base .gitignore for repos under ~/projects (copied in by hand; extend per repo below).
-# Terraform/OpenTofu state and vars never go into git: they hold plaintext secrets.
+# Terraform/OpenTofu state never goes into git: it holds plaintext secrets. tfvars are committed
+# (no secrets in them); secrets live in TF_VAR_* env vars or the ignored secrets.auto.tfvars.
 *.tfstate
 *.tfstate.*
-*.tfvars
-*.tfvars.json
+secrets.auto.tfvars
+secrets.auto.tfvars.json
 .terraform/
 .terragrunt-cache/
 crash.log
