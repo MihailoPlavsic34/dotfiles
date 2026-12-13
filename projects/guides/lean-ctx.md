@@ -22,9 +22,7 @@ Every ask carries the exact command for the user to paste into a separate termin
 
     lean-ctx allow 'terragrunt show *' && lean-ctx restart
 
-then `/mcp` → reconnect `lean-ctx` in Claude Code (the restart does not reload the MCP server
-this session uses). If `allow` rejects a scoped entry, give the exact line to add to
-`shell_allowlist_extra` in `~/.config/lean-ctx/config.toml` instead.
+`allow` takes scoped entries and the change applies without reconnecting the MCP server.
 
 **A one-time run in their own terminal**, with the exact command. Not `! <command>`: that goes
 through the same gate. Use it for anything that changes the system or runs rarely:
