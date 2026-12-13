@@ -167,6 +167,11 @@ run_project_scripts() {
     if gh auth status >/dev/null 2>&1; then "$bin/clone-projects"; else log "skip clone (gh not logged in)"; fi
     local backup="$HOME/projects/platform/infra/bin/backup"
     [[ -x $backup ]] && ln -sfn "$backup" "$BIN/backup"
+    mkdir -p "$HOME/.claude/skills"
+    local skill
+    for skill in "$HOME/projects/.skills"/*/; do
+        ln -sfn "${skill%/}" "$HOME/.claude/skills/$(basename "$skill")"
+    done
     "$bin/aws-config-sync"
     if [[ -t 0 ]] && "$HOME/bin/aws-sso-login" org-admin; then
         "$bin/sops-key-sync"

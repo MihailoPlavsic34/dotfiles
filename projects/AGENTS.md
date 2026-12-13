@@ -20,6 +20,17 @@ A guide is the short form; each names the full source to read when a case isn't 
 Always, guide or not: never commit `*.tfstate*`, secrets or emails; never delete a local state file
 without asking; run gitleaks on staged changes before every commit.
 
+## Work tracking and skills
+
+- Backlog, specs and tickets live in each repo's GitHub Issues (`gh issue …`, repo from
+  `git remote`). Labels: `bug`, `enhancement`, `spec`, `needs-triage`, `needs-info`,
+  `ready-for-agent`, `ready-for-human`, `wontfix`; create a missing one with `gh label create`.
+- The dotfiles repo (`~`) is public, so its backlog stays local and untracked:
+  `~/projects/.scratch/dotfiles/<feature>/spec.md` and `issues/NN-<slug>.md`.
+- Skills in `~/projects/.skills/` (linked into `~/.claude/skills/` by `bootstrap.sh`; other agents
+  can read the `SKILL.md` files directly): `grill-me`, `to-spec`, `to-tickets`, `implement`,
+  `tdd` (the verify loop), `triage`, `handoff`, `unslop` (prose rules), `fleet`.
+
 ## Shell: lean-ctx and AWS
 
 - Shell commands run through lean-ctx. When it refuses anything (a command, a path, an edit), stop,
