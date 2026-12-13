@@ -1,6 +1,9 @@
 # Every repo under ~/projects: <path> <git url> <clone on new machine: yes|no>
 # bin/clone-projects clones the `yes` rows; `no` rows are an index to re-clone by hand.
 
+# platform — org-level infra shared by all projects
+platform/infra                               git@github.com:MihailoPlavsic34/platform-infra.git                      yes
+
 # apps — active products (+ their <name>-infra repos)
 apps/gym-tracker                             git@github.com:MihailoPlavsic34/gym-tracker.git                         yes
 apps/gym-tracker-infra                       git@github.com:MihailoPlavsic34/gym-tracker-infra.git                   yes
