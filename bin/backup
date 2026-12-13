@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# backup: tar a folder (nested folders included) into S3 Glacier Deep Archive and get it back, with
+# cost estimates from the AWS Pricing API. Subcommands: put, ls, get, cost; see `backup help`.
+# IO: reads local folders, calls S3 + Pricing API (prices cached 7 days in ~/.cache/backup), writes
+# restored files. Config: BACKUP_BUCKET, BACKUP_PROFILE (default backup), BACKUP_REGION (us-east-1).
+set -euo pipefail
+
+BUCKET=${BACKUP_BUCKET:-}
+REGION=${BACKUP_REGION:-us-east-1}
+export AWS_PROFILE=${BACKUP_PROFILE:-backup}
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/backup
+PREFIX=archives
+FREE_EGRESS_GB=100
+EXCLUDES=(Thumbs.db desktop.ini .DS_Store)
+
+usage() {
+    cat <<'EOF'
+backup put  [--dry-run] <folder> [name]     tar <folder> into Deep Archive as <name>.tar
+backup ls   [name]                          list archives (or the files inside one)
+backup get  [--dry-run] [--tier Bulk|Standard] [--days N] <name> [dest]
+                                            1st run: request restore; once ready: download + verify
+backup cost <size>                          estimate for a size, e.g. 200G, 1T
+
+<folder> may be a Windows path (D:\Storage\Media\Maldivi 2026). <name> defaults to the folder
+name in lowercase-dashes and may contain '/' to group archives (trips/maldivi-2026).
+EOF
+}
+
+die() { echo "backup: $*" >&2; exit 1; }
+
+# --- pure helpers -----------------------------------------------------------------------------
+
+# Windows path (D:\x\y) -> /mnt/d/x/y; anything else unchanged.
+to_unix_path() {
+    if [[ $1 == *\\* || $1 =~ ^[A-Za-z]: ]]; then wslpath -u "$1"; else printf '%s\n' "$1"; fi
+}
+
+# "Maldivi 2026" -> "maldivi-2026" (transliterates č/ć/š/ž etc. to ASCII).
+slugify() {
+    iconv -f utf-8 -t ascii//TRANSLIT <<<"$1" | tr '[:upper:]' '[:lower:]' |
+        sed -E 's/[^a-z0-9._-]+/-/g; s/^-+|-+$//g'
+}
+
+valid_name() { [[ $1 =~ ^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$ ]]; }
+
+# stdin: "<type> <size>" per find entry -> stdout: "<tar bytes estimate> <file count>".
+tar_estimate() {
+    awk '{ s += 1024; if ($1 == "f") { s += int(($2 + 511) / 512) * 512; n++ } }
+         END { printf "%d %d\n", s + 10240, n }'
+}
+
+human() { numfmt --to=iec --suffix=B --format='%.1f' "$1"; }
+
+# Cost lines "label<TAB>usd<TAB>note" for an operation. In: prices JSON, op (put|restore|download|
+# store), bytes, tier, days.
+cost_lines() {
+    jq -nr --argjson p "$1" --arg op "$2" --argjson bytes "$3" --arg tier "$4" \
+        --argjson days "$5" --argjson free "$FREE_EGRESS_GB" '
+      ($bytes / 1073741824) as $gb
+      | ([1, ($bytes / 8388608 | ceil)] | max | if . > 10000 then 10000 else . end) as $parts
+      | ($p.part * ($parts + 1) + $p.complete + 2 * $p.s3_put) as $upload
+      | ($gb * $p.gda_storage) as $month
+      | (if $tier == "Bulk" then $p.bulk_gb * $gb + $p.bulk_req else $p.std_gb * $gb + $p.std_req end) as $retrieve
+      | ($gb * $p.s3_storage * $days / 30) as $copy
+      | ((([$gb - $free, 0] | max) * $p.egress) + $parts * $p.s3_get) as $download
+      | if $op == "put" then
+          ["upload (once)", $upload, "\($parts) parts + checksum/list files"],
+          ["storage / month", $month, ""],
+          ["storage / year", $month * 12, ""],
+          ["180-day minimum", $month * 6, "billed even if deleted sooner"],
+          ["full restore later", $retrieve + $copy + $download, "\($tier), \($days)-day copy, download"]
+        elif $op == "store" then
+          ["storage / month", $month, ""], ["storage / year", $month * 12, ""]
+        elif $op == "restore" then
+          ["retrieval (\($tier))", $retrieve, ""],
+          ["restored copy", $copy, "\($days) days at S3 Standard"],
+          ["download", $download, "first \($free) GB/month free"],
+          ["total", $retrieve + $copy + $download, ""]
+        else
+          ["download", $download, "first \($free) GB/month free"]
+        end
+      | @tsv'
+}
+
+print_costs() {
+    awk -F'\t' '{ if ($2 > 0 && $2 < 0.0001) usd = "<$0.0001"
+                  else usd = sprintf(($2 < 0.01) ? "$%.4f" : "$%.2f", $2)
+                  printf "  %-20s %9s   %s\n", $1, usd, $3 }'
+}
+
+# --- IO -----------------------------------------------------------------------------------------
+
+# Pricing API -> {"gda_storage":…, …} for $REGION, cached for 7 days (a stale cache beats none).
+prices() {
+    local cache="$CACHE/prices-$REGION.json"
+    if [[ -f $cache ]] && [[ -n $(find "$cache" -mtime -7) ]]; then cat "$cache"; return; fi
+    mkdir -p "$CACHE"
+    if fetch_prices >"$cache.tmp" 2>"$CACHE/fetch.err"; then
+        mv "$cache.tmp" "$cache"
+    elif [[ -f $cache ]]; then
+        echo "backup: price refresh failed, using cached prices" >&2
+    else
+        cat "$CACHE/fetch.err" >&2; die "cannot fetch prices (is the $AWS_PROFILE session valid? run awslogin)"
+    fi
+    cat "$cache"
+}
+
+fetch_prices() {
+    local tmp; tmp=$(mktemp -d)
+    aws pricing get-products --region us-east-1 --service-code AmazonS3GlacierDeepArchive \
+        --filters "Type=TERM_MATCH,Field=regionCode,Value=$REGION" --output json >"$tmp/gda"
+    local pre
+    pre=$(jq -r '[.PriceList[] | fromjson | .product.attributes.usagetype
+                  | select(endswith("TimedStorage-GDA-ByteHrs"))][0] // error("no Deep Archive in region")
+                 | sub("TimedStorage-GDA-ByteHrs$"; "")' "$tmp/gda")
+    for ut in TimedStorage-ByteHrs Requests-Tier1 Requests-Tier2; do
+        aws pricing get-products --region us-east-1 --service-code AmazonS3 \
+            --filters "Type=TERM_MATCH,Field=usagetype,Value=$pre$ut" --output json >"$tmp/$ut"
+    done
+    aws pricing get-products --region us-east-1 --service-code AWSDataTransfer \
+        --filters "Type=TERM_MATCH,Field=usagetype,Value=${pre}DataTransfer-Out-Bytes" \
+        "Type=TERM_MATCH,Field=fromRegionCode,Value=$REGION" --output json >"$tmp/egress"
+    jq -s --arg pre "$pre" '
+      [.[] | .PriceList[] | fromjson | .product.attributes.usagetype as $u
+       | .terms.OnDemand[].priceDimensions[]
+       | {u: $u, d: .description, b: .beginRange, usd: (.pricePerUnit.USD | tonumber)}] as $r
+      | def pick(f; what): [$r[] | select(f) | .usd][0] // error("price not found: " + what);
+      { gda_storage: pick(.u == $pre + "TimedStorage-GDA-ByteHrs"; "storage"),
+        part:        pick(.u == $pre + "Requests-GDA-Tier1" and (.d | test(" UploadPart requests"));  "part"),
+        complete:    pick(.u == $pre + "Requests-GDA-Tier1" and (.d | test(" CompleteMultipartUpload requests")); "complete"),
+        bulk_gb:     pick(.u == $pre + "Bulk-Retrieval-Bytes"; "bulk"),
+        std_gb:      pick(.u == $pre + "Standard-Retrieval-Bytes"; "standard retrieval"),
+        bulk_req:    pick(.u == $pre + "Requests-GDA-Tier5"; "bulk request"),
+        std_req:     pick(.u == $pre + "Requests-GDA-Tier3"; "standard request"),
+        s3_storage:  pick(.u == $pre + "TimedStorage-ByteHrs" and .b == "0"; "s3 storage"),
+        s3_put:      pick(.u == $pre + "Requests-Tier1"; "s3 put"),
+        s3_get:      pick(.u == $pre + "Requests-Tier2"; "s3 get"),
+        egress:      pick(.u == $pre + "DataTransfer-Out-Bytes" and .b == "0"; "egress") }' \
+        "$tmp"/gda "$tmp"/TimedStorage-ByteHrs "$tmp"/Requests-Tier1 "$tmp"/Requests-Tier2 "$tmp"/egress
+    rm -rf "$tmp"
+}
+
+head_object() {
+    aws s3api head-object --region "$REGION" --bucket "$BUCKET" --key "$1" --output json 2>/dev/null
+}
+
+need_bucket() { [[ -n $BUCKET ]] || die "set BACKUP_BUCKET in ~/.zshrc.local"; }
+
+confirm() {
+    [[ -t 0 ]] || return 0
+    read -r -p "$1 [y/N] " reply
+    [[ $reply == [yY]* ]]
+}
+
+# --- subcommands ----------------------------------------------------------------------------------
+
+cmd_put() {
+    local dry=0
+    [[ ${1:-} == --dry-run ]] && { dry=1; shift; }
+    [[ $# -ge 1 ]] || die "usage: backup put [--dry-run] <folder> [name]"
+    local src name
+    src=$(to_unix_path "$1")
+    [[ -d $src ]] || die "not a folder: $src"
+    src=$(realpath "$src")
+    name=${2:-$(slugify "$(basename "$src")")}
+    valid_name "$name" || die "bad name '$name': use a-z 0-9 . _ - and / for groups"
+    local key="$PREFIX/$name.tar" excl=() bytes files
+    for e in "${EXCLUDES[@]}"; do excl+=(! -name "$e"); done
+    read -r bytes files < <(find "$src" "${excl[@]}" -printf '%y %s\n' | tar_estimate)
+
+    echo "source   $src"
+    echo "content  $files files, $(human "$bytes") (nested folders included)"
+    echo "target   s3://${BUCKET:-<BACKUP_BUCKET unset>}/$key  (DEEP_ARCHIVE, $REGION)"
+    if [[ -n $BUCKET ]] && head_object "$key" >/dev/null; then
+        die "s3://$BUCKET/$key already exists; pick another name"
+    fi
+    echo "cost (AWS list prices, $REGION):"
+    cost_lines "$(prices)" put "$bytes" Bulk 7 | print_costs
+    ((dry)) && { echo "dry run: nothing uploaded"; return; }
+    need_bucket
+    confirm "upload?" || die "cancelled"
+
+    local tmp; tmp=$(mktemp -d)
+    (cd "$src" && find . "${excl[@]}" -type f -printf '%TY-%Tm-%Td %TH:%TM\t%s\t%P\n' | sort -t$'\t' -k3) >"$tmp/list"
+    local tar_excl=()
+    for e in "${EXCLUDES[@]}"; do tar_excl+=(--exclude="$e"); done
+    tar -C "$(dirname "$src")" --format=gnu "${tar_excl[@]}" -cf - "$(basename "$src")" |
+        tee >(sha256sum | cut -d' ' -f1 >"$tmp/sha") |
+        aws s3 cp - "s3://$BUCKET/$key" --region "$REGION" --storage-class DEEP_ARCHIVE \
+            --checksum-algorithm SHA256 --expected-size "$bytes"
+    wait $!
+    printf '%s  %s\n' "$(cat "$tmp/sha")" "$(basename "$key")" >"$tmp/sha256"
+    aws s3 cp "$tmp/sha256" "s3://$BUCKET/$PREFIX/$name.sha256" --region "$REGION" --only-show-errors
+    aws s3 cp "$tmp/list" "s3://$BUCKET/$PREFIX/$name.list" --region "$REGION" --only-show-errors
+    rm -rf "$tmp"
+    echo "done: s3://$BUCKET/$key"
+}
+
+cmd_ls() {
+    need_bucket
+    if [[ $# -ge 1 ]]; then
+        aws s3 cp "s3://$BUCKET/$PREFIX/$1.list" - --region "$REGION" |
+            awk -F'\t' '{ printf "%s  %10s  %s\n", $1, $2, $3 }' | numfmt --field=3 --to=iec --padding=10 2>/dev/null || true
+        return
+    fi
+    local rows
+    rows=$(aws s3api list-objects-v2 --region "$REGION" --bucket "$BUCKET" --prefix "$PREFIX/" \
+        --query "Contents[?ends_with(Key, '.tar')].[Key,Size,LastModified,StorageClass]" --output text)
+    [[ -z $rows || $rows == None ]] && { echo "no archives yet"; return; }
+    local total=0
+    while IFS=$'\t' read -r key size date class; do
+        printf '%-40s %10s  %s  %s\n' "${key#"$PREFIX"/}" "$(human "$size")" "${date%%T*}" "$class"
+        total=$((total + size))
+    done <<<"$rows"
+    echo "total $(human "$total")"
+    cost_lines "$(prices)" store "$total" Bulk 7 | print_costs
+}
+
+cmd_get() {
+    local dry=0 tier=Bulk days=7
+    while [[ ${1:-} == --* ]]; do
+        case $1 in
+            --dry-run) dry=1; shift ;;
+            --tier) tier=$2; shift 2 ;;
+            --days) days=$2; shift 2 ;;
+            *) die "unknown option $1" ;;
+        esac
+    done
+    [[ $tier == Bulk || $tier == Standard ]] || die "--tier is Bulk or Standard"
+    [[ $# -ge 1 ]] || die "usage: backup get [--dry-run] [--tier Bulk|Standard] [--days N] <name> [dest]"
+    need_bucket
+    local name=$1 dest=${2:-.} key="$PREFIX/$1.tar" meta bytes restore
+    meta=$(head_object "$key") || die "no archive named $name (see backup ls)"
+    bytes=$(jq -r .ContentLength <<<"$meta")
+    restore=$(jq -r '.Restore // ""' <<<"$meta")
+    echo "archive  s3://$BUCKET/$key  ($(human "$bytes"))"
+
+    if [[ -z $restore ]]; then
+        echo "status   in Deep Archive; needs a restore first ($tier: ~$([[ $tier == Bulk ]] && echo 48 || echo 12)h)"
+        echo "cost (AWS list prices, $REGION):"
+        cost_lines "$(prices)" restore "$bytes" "$tier" "$days" | print_costs
+        ((dry)) && { echo "dry run: no restore requested"; return; }
+        confirm "request restore?" || die "cancelled"
+        aws s3api restore-object --region "$REGION" --bucket "$BUCKET" --key "$key" \
+            --restore-request "{\"Days\":$days,\"GlacierJobParameters\":{\"Tier\":\"$tier\"}}"
+        echo "restore requested; run the same command again once it is ready"
+    elif [[ $restore == *'ongoing-request="true"'* ]]; then
+        echo "status   restore in progress; try again later"
+    else
+        echo "status   restored (${restore#*expiry-date=})"
+        echo "cost (AWS list prices, $REGION):"
+        cost_lines "$(prices)" download "$bytes" "$tier" "$days" | print_costs
+        echo "into     $(realpath -m "$dest")  (existing files are never overwritten)"
+        ((dry)) && { echo "dry run: nothing downloaded"; return; }
+        mkdir -p "$dest"
+        local tmp want; tmp=$(mktemp -d)
+        aws s3 cp "s3://$BUCKET/$key" - --region "$REGION" |
+            tee >(sha256sum | cut -d' ' -f1 >"$tmp/sha") | tar -C "$dest" -xkf -
+        wait $!
+        want=$(aws s3 cp "s3://$BUCKET/$PREFIX/$name.sha256" - --region "$REGION" | cut -d' ' -f1)
+        if [[ $(cat "$tmp/sha") == "$want" ]]; then echo "checksum OK"; else die "checksum MISMATCH"; fi
+        rm -rf "$tmp"
+    fi
+}
+
+cmd_cost() {
+    [[ $# -ge 1 ]] || die "usage: backup cost <size>  (e.g. 200G, 1T)"
+    local bytes p
+    bytes=$(numfmt --from=iec "${1%[bB]}") || die "bad size: $1"
+    p=$(prices)
+    echo "$(human "$bytes") in Deep Archive ($REGION, AWS list prices):"
+    cost_lines "$p" put "$bytes" Bulk 7 | print_costs
+    echo "restore all of it at once:"
+    cost_lines "$p" restore "$bytes" Bulk 7 | print_costs
+}
+
+case ${1:-help} in
+    put) shift; cmd_put "$@" ;;
+    ls) shift; cmd_ls "$@" ;;
+    get) shift; cmd_get "$@" ;;
+    cost) shift; cmd_cost "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage; exit 1 ;;
+esac

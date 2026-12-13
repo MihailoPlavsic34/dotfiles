@@ -7,3 +7,8 @@ export AWS_SSO_START_URL="https://<identity-store-id>.awsapps.com/start"
 export AWS_SSO_REGION="us-east-1"            # region where Identity Center is enabled
 export AWS_SSO_ACCOUNT_ID="<management-account-id>"
 export AWS_SSO_ROLE="<admin-permission-set-name>"   # e.g. AdministratorAccess
+
+# `backup` (Deep Archive photo/video backups). Bucket lives in the personal-backup account.
+export BACKUP_BUCKET="<backup-bucket-name>"
+# export BACKUP_PROFILE="backup"    # SSO profile used by backup (default: backup)
+# export BACKUP_REGION="us-east-1"  # cheapest Deep Archive region
