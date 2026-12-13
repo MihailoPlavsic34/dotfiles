@@ -86,10 +86,21 @@ export PATH="$HOME/bin:$HOME/projects/bin:$PATH"
 # tpm installs plugins next to the XDG tmux.conf, not under ~/.tmux
 [ -f "$HOME/.config/tmux/plugins/pane-notify/pane-notify.zsh" ] && source "$HOME/.config/tmux/plugins/pane-notify/pane-notify.zsh"
 
-# `awslogin [profile]`: IAM Identity Center login (browser + MFA, only when needed), then export
-# AWS_PROFILE in this shell. The work is in ~/bin/aws-sso-login; values come from ~/.zshrc.local.
+# `awslogin [profile]`: pick a profile (fzf over ~/.aws/config when none is given), log in to IAM
+# Identity Center only when the session is invalid, then export AWS_PROFILE in this shell.
+# The work is in ~/bin/aws-sso-login and ~/bin/aws-profiles; values come from ~/.zshrc.local.
 awslogin() {
-    local profile=${1:-org-admin}
+    local profile=$1 profiles
+    if [[ -z $profile ]]; then
+        profiles=$(aws-profiles)
+        if [[ -z $profiles ]]; then
+            profile=org-admin
+        else
+            profile=$(print -r -- "$profiles" | fzf --prompt='aws profile> ' --height=40% --reverse \
+                --header="current: ${AWS_PROFILE:-none}" \
+                --preview='aws-profiles --show {}' --preview-window=right,50%) || return
+        fi
+    fi
     aws-sso-login "$profile" && export AWS_PROFILE=$profile
 }
 

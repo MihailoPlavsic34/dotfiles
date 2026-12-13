@@ -26,6 +26,12 @@ grep -q '^\[profile org-admin\]' "$cfg" ||
 grep -q "^\[profile $profile\]" "$cfg" || { echo "aws-sso-login: no [profile $profile] in $cfg" >&2; exit 1; }
 
 if ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
-    aws sso login --sso-session me
+    login_args=(--sso-session me)
+    if [[ -z ${BROWSER:-} ]] && grep -qi microsoft /proc/version 2>/dev/null; then
+        export BROWSER=$HOME/bin/open-url
+    elif [[ -z ${BROWSER:-}${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+        login_args+=(--use-device-code)
+    fi
+    aws sso login "${login_args[@]}"
 fi
 aws sts get-caller-identity --profile "$profile" --query Arn --output text

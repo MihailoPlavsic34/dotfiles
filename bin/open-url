@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Opens URL $1 in the desktop browser: the Windows default browser under WSL, xdg-open elsewhere.
+# Used as $BROWSER by aws-sso-login. IO: launches a browser process.
+set -euo pipefail
+
+url=${1:?usage: open-url URL}
+if grep -qi microsoft /proc/version 2>/dev/null; then
+    rundll32.exe url.dll,FileProtocolHandler "$url"
+else
+    xdg-open "$url"
+fi

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Lists the profile names in ~/.aws/config, one per line; `--show NAME` prints that profile's
+# section instead (used as the fzf preview by awslogin). IO: reads the config file only.
+set -euo pipefail
+
+cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config}
+[[ -f $cfg ]] || exit 0
+
+if [[ ${1:-} == --show ]]; then
+    awk -v want="[profile ${2:?usage: aws-profiles --show NAME}]" \
+        '/^\[/ {on = ($0 == want)} on' "$cfg"
+else
+    sed -n 's/^\[profile \(.*\)\]$/\1/p' "$cfg"
+fi
