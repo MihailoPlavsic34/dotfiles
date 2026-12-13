@@ -125,6 +125,13 @@ install_nvim_plugins() {
         log "PackerSync reported errors; open nvim and run :PackerSync to see them"
 }
 
+# Creates ~/.zshrc.local (untracked machine-local values) from the template once.
+install_local_env() {
+    [[ -f $HOME/.zshrc.local ]] && return
+    log "~/.zshrc.local from template: fill in the values"
+    cp "$HOME/setup/zshrc.local.example" "$HOME/.zshrc.local"
+}
+
 set_login_shell() {
     [[ $(getent passwd "$USER" | cut -d: -f7) == */zsh ]] && return
     log "login shell -> zsh"
@@ -140,10 +147,18 @@ github_auth() {
     git -C "$HOME" remote set-url origin git@github.com:MihailoPlavsic34/dotfiles.git
 }
 
+# Clones the projects, then makes AWS and SOPS usable: ~/.aws/config from platform/infra, an SSO
+# session (browser login only when needed), and each project's age key from SSM. Each step skips
+# itself when its prerequisite (gh login, platform/infra, filled-in ~/.zshrc.local) is missing.
 run_project_scripts() {
-    local clone="$HOME/projects/bin/clone-projects" awscfg="$HOME/projects/bin/aws-config-sync"
-    if [[ -x $clone ]] && gh auth status >/dev/null 2>&1; then "$clone"; fi
-    if [[ -x $awscfg ]]; then "$awscfg"; fi
+    local bin="$HOME/projects/bin"
+    if gh auth status >/dev/null 2>&1; then "$bin/clone-projects"; else log "skip clone (gh not logged in)"; fi
+    "$bin/aws-config-sync"
+    if [[ -t 0 ]] && "$HOME/bin/aws-sso-login" org-admin; then
+        "$bin/sops-key-sync"
+    else
+        log "skip AWS login + SOPS keys (fill in ~/.zshrc.local, then run: awslogin && sops-key-sync)"
+    fi
 }
 
 main() {
@@ -152,13 +167,11 @@ main() {
     install_node
     install_tmux_plugins
     install_nvim_plugins
+    install_local_env
     set_login_shell
     github_auth
     run_project_scripts
-    log "done. Manual steps left:"
-    echo "  - aws sso login --sso-session me       (once platform/infra exists)"
-    echo "  - restore the SOPS age key to ~/.config/sops/age/keys.txt (never in git)"
-    echo "  - open a new terminal so zsh, PATH and direnv take effect"
+    log "done. Open a new terminal so zsh, PATH and direnv take effect."
 }
 
 main "$@"

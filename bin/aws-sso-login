@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Ensures an IAM Identity Center session for profile $1 (default org-admin); exit 0 when usable.
+# In: AWS_SSO_* from the environment or ~/.zshrc.local. IO: may append [sso-session me] and
+# [profile org-admin] to ~/.aws/config, opens a browser login only when no valid session exists.
+set -euo pipefail
+
+profile=${1:-org-admin}
+cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config}
+# shellcheck source=/dev/null
+[[ -z ${AWS_SSO_START_URL:-} && -f $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"
+
+for v in AWS_SSO_START_URL AWS_SSO_REGION AWS_SSO_ACCOUNT_ID AWS_SSO_ROLE; do
+    if [[ -z ${!v:-} || ${!v} == *"<"* ]]; then
+        echo "aws-sso-login: set $v in ~/.zshrc.local" >&2
+        exit 1
+    fi
+done
+
+mkdir -p "$(dirname "$cfg")" && touch "$cfg"
+grep -q '^\[sso-session me\]' "$cfg" ||
+    printf '\n[sso-session me]\nsso_start_url = %s\nsso_region = %s\nsso_registration_scopes = sso:account:access\n' \
+        "$AWS_SSO_START_URL" "$AWS_SSO_REGION" >>"$cfg"
+grep -q '^\[profile org-admin\]' "$cfg" ||
+    printf '\n[profile org-admin]\nsso_session = me\nsso_account_id = %s\nsso_role_name = %s\nregion = eu-central-1\n' \
+        "$AWS_SSO_ACCOUNT_ID" "$AWS_SSO_ROLE" >>"$cfg"
+grep -q "^\[profile $profile\]" "$cfg" || { echo "aws-sso-login: no [profile $profile] in $cfg" >&2; exit 1; }
+
+if ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
+    aws sso login --sso-session me
+fi
+aws sts get-caller-identity --profile "$profile" --query Arn --output text

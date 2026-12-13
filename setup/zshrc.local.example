@@ -1,0 +1,9 @@
+# Template for ~/.zshrc.local: machine-local settings sourced at the end of ~/.zshrc.
+# bootstrap.sh copies this to ~/.zshrc.local if it is missing. Fill in the values there.
+# ~/.zshrc.local is never tracked, so keep real values only in that copy.
+
+# IAM Identity Center, used by `awslogin`. Values from the IAM Identity Center console (Settings).
+export AWS_SSO_START_URL="https://<identity-store-id>.awsapps.com/start"
+export AWS_SSO_REGION="us-east-1"            # region where Identity Center is enabled
+export AWS_SSO_ACCOUNT_ID="<management-account-id>"
+export AWS_SSO_ROLE="<admin-permission-set-name>"   # e.g. AdministratorAccess

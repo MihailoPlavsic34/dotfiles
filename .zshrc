@@ -82,6 +82,22 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 # pnpm end
-export PATH="$HOME/bin:$PATH"
+export PATH="$HOME/bin:$HOME/projects/bin:$PATH"
 # tpm installs plugins next to the XDG tmux.conf, not under ~/.tmux
 [ -f "$HOME/.config/tmux/plugins/pane-notify/pane-notify.zsh" ] && source "$HOME/.config/tmux/plugins/pane-notify/pane-notify.zsh"
+
+# `awslogin [profile]`: IAM Identity Center login (browser + MFA, only when needed), then export
+# AWS_PROFILE in this shell. The work is in ~/bin/aws-sso-login; values come from ~/.zshrc.local.
+awslogin() {
+    local profile=${1:-org-admin}
+    aws-sso-login "$profile" && export AWS_PROFILE=$profile
+}
+
+# `awslogout`: end the SSO session everywhere and drop AWS_PROFILE. IO: clears ~/.aws/sso/cache.
+awslogout() {
+    aws sso logout
+    unset AWS_PROFILE
+}
+
+# Machine-local values and secrets: never tracked (see ~/setup/zshrc.local.example).
+[ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"

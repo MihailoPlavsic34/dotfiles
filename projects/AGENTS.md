@@ -20,6 +20,11 @@ that config yourself, and never get a blocked command done another way: no copyi
 `install`, no `$VAR` or wrapper script as the command name, no interpreter `-c` one-liners, no
 subagent.
 
+This covers **anything lean-ctx refuses or withholds**: blocked commands, refused paths, and
+withheld edits (e.g. a `ctx_patch` answered with "content withheld"). Stop and ask the user, who
+allows or denies it. Never redo the same change with another tool (`sed -i`, `printf >>`, a native
+edit) to get past the refusal.
+
 When a command is blocked, pick one of two asks. Batch them: list every command the task will
 need in one message, so the user answers once.
 
@@ -38,6 +43,15 @@ also allows `tofu apply`. Say so when asking. Every `apply` or destroy still nee
 explicit go-ahead.
 
 If unsure, ask for a one-time run. An allowlist entry is permanent.
+
+### AWS CLI
+
+`aws` is on the lean-ctx allowlist so the CLI can run at all. The real guard is the per-action
+rules in `~/.claude/settings.json`: a short list of read-only `Bash(aws <tool> <action> *)`
+allows, plus `ask` for every other `aws` call. Those rules only gate the native Bash tool, so
+**always run `aws` through native Bash, never through `ctx_shell`**, which would skip them.
+Don't call read actions that return secret values (`secretsmanager get-secret-value`,
+`ssm get-parameter --with-decryption`) without asking first.
 
 ### Other lean-ctx limits worth not rediscovering
 

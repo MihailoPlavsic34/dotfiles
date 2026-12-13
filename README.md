@@ -51,7 +51,16 @@ bootstrap. The old version stays in `~/.local/opt` until you delete it.
 | `projects/.skills/` | shared agent skills |
 | `.claude/CLAUDE.md` | global Claude Code instructions |
 
-**Never tracked:** `~/.aws`, `~/.ssh`, `.git-credentials`, `*.tfstate*`, `*.tfvars`, `.env`.
+**Never tracked:** `~/.zshrc.local` (machine-local values such as the AWS SSO settings for
+`awslogin`; template in `setup/zshrc.local.example`), `~/.aws`, `~/.ssh`, `.git-credentials`,
+`*.tfstate*`, `*.tfvars`, `.env`.
+
+## AWS login
+
+`awslogin [profile]` reads the `AWS_SSO_*` values from `~/.zshrc.local`. If they're missing, it
+adds the `[sso-session me]` and `[profile org-admin]` sections to `~/.aws/config`. It then opens
+the IAM Identity Center login (browser + MFA) and exports `AWS_PROFILE`. The credentials are
+short-lived, and nothing is copied or pasted. `awslogout` ends the session.
 This repo is public. The pre-commit config runs gitleaks on every commit; enable it with
 `pre-commit install`.
 

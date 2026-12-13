@@ -1,18 +1,44 @@
 # Every repo under ~/projects: <path> <git url> <clone on new machine: yes|no>
 # bin/clone-projects clones the `yes` rows; `no` rows are an index to re-clone by hand.
 
-# oss — upstream clones, re-clone on demand
-oss/flux2                                    https://github.com/fluxcd/flux2.git                                      no
-oss/terraform-provider-flux                  https://github.com/fluxcd/terraform-provider-flux.git                    no
-oss/terraform-aws-eks                        https://github.com/terraform-aws-modules/terraform-aws-eks.git           no
-oss/docker-wait-for-dependencies             https://github.com/dadarek/docker-wait-for-dependencies.git              no
-oss/atlantis                                 https://github.com/runatlantis/atlantis.git                              no
-oss/terragrunt                               https://github.com/gruntwork-io/terragrunt.git                           no
-oss/terragrunt-infrastructure-live-example   https://github.com/gruntwork-io/terragrunt-infrastructure-live-example.git no
-oss/ghostty                                  https://github.com/ghostty-org/ghostty.git                               no
-oss/learn-terraform-provision-eks-cluster    https://github.com/hashicorp/learn-terraform-provision-eks-cluster.git   no
-oss/postgres-operator-examples               git@github.com:MihailoPlavsic34/postgres-operator-examples.git           no
+# apps — active products (+ their <name>-infra repos)
+apps/gym-tracker                             git@github.com:MihailoPlavsic34/gym-tracker.git                         yes
+apps/gym-tracker-infra                       git@github.com:MihailoPlavsic34/gym-tracker-infra.git                   yes
+apps/kupujem-tehniku                         git@github.com:MihailoPlavsic34/kupujem-tehniku.git                     yes
+
+# labs — own experiments and learning
+labs/boot-dev                                git@github.com:MihailoPlavsic34/boot-dev.git                      yes
+labs/boot-dev/megacorp                       https://github.com/MihailoPlavsic34/megacorp.git                        no
+labs/kata-machine                            git@github.com:MihailoPlavsic34/kata-machine.git                        yes
+labs/go-loris                                git@github.com:MihailoPlavsic34/go-loris.git                            no
+labs/ffmpeg-docker                           git@github.com:MihailoPlavsic34/ffmpeg-docker.git                       no
+labs/radio-recorder                          git@github.com:MihailoPlavsic34/radio-recorder.git                      no
+labs/k8s-setup                               git@github.com:MihailoPlavsic34/k8s-setup.git                           no
+labs/scratch                                 git@github.com:MihailoPlavsic34/labs-scratch.git                        no
+labs/openstack/openstack-kolla               git@github.com:MihailoPlavsic34/openstack-kolla.git                     yes
+labs/openstack/openstack-admin-infra         git@github.com:MihailoPlavsic34/openstack-admin-infra.git               no
+labs/openstack/openstack-jumpstation         git@github.com:MihailoPlavsic34/openstack-jumpstaton.git                no
+labs/openstack/openstack-initial-setup       git@github.com:MihailoPlavsic34/openstack-initial-setup.git             no
+labs/openstack/openstack-rke2                git@github.com:MihailoPlavsic34/openstack-rke2.git                      no
+labs/openstack/rke2-provider                 git@github.com:MihailoPlavsic34/rke2-provider.git                       no
 
 # archive — own repos, pushed, inactive
+archive/masterrad                            git@github.com:MihailoPlavsic34/masterrad.git                           no
+archive/2fa-k8s                              git@github.com:MihailoPlavsic34/2fa-k8s.git                             no
+archive/2fa-k8s-manifests                    git@github.com:MihailoPlavsic34/2fa-k8s-manifests.git                   no
 archive/ana-simple-js-server                 git@github.com:MihailoPlavsic34/ana-simple-js-server.git                no
 archive/simple-python-server                 git@gitlab.com:mihailoplavsic34/simple-python-server.git                no
+
+# oss — upstream clones and other people's repos, re-clone on demand
+oss/actions-1                                https://github.com/patanna/actions-1.git                                no
+oss/if_condition                             https://github.com/patanna/if_condition.git                             no
+oss/flux2                                    https://github.com/fluxcd/flux2.git                                     no
+oss/terraform-provider-flux                  https://github.com/fluxcd/terraform-provider-flux.git                   no
+oss/terraform-aws-eks                        https://github.com/terraform-aws-modules/terraform-aws-eks.git          no
+oss/docker-wait-for-dependencies             https://github.com/dadarek/docker-wait-for-dependencies.git             no
+oss/atlantis                                 https://github.com/runatlantis/atlantis.git                             no
+oss/terragrunt                               https://github.com/gruntwork-io/terragrunt.git                          no
+oss/terragrunt-infrastructure-live-example   https://github.com/gruntwork-io/terragrunt-infrastructure-live-example.git no
+oss/ghostty                                  https://github.com/ghostty-org/ghostty.git                              no
+oss/learn-terraform-provision-eks-cluster    https://github.com/hashicorp/learn-terraform-provision-eks-cluster.git  no
+oss/postgres-operator-examples               git@github.com:MihailoPlavsic34/postgres-operator-examples.git          no

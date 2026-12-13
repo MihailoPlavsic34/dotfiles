@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Writes ~/.aws/config = platform/infra's generated config + this machine's local tail section.
+# In: ~/projects/platform/infra/generated/aws-config, the existing ~/.aws/config. Everything after
+# a "# --- local ---" line in the existing file is kept. IO: reads both, replaces the config.
+set -euo pipefail
+
+generated="$HOME/projects/platform/infra/generated/aws-config"
+cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config}
+marker='# --- local ---'
+
+[[ -f $generated ]] || { echo "aws-config-sync: no $generated yet, skipping"; exit 0; }
+
+# stdin: existing config -> stdout: the marker line and everything after it (or a fresh marker)
+local_tail() {
+    awk -v m="$marker" '$0 == m {found=1} found {print} END {if (!found) print m}'
+}
+
+mkdir -p "$(dirname "$cfg")"
+tmp=$(mktemp "$cfg.XXXX")
+{
+    cat "$generated"
+    echo
+    local_tail <"${cfg}" 2>/dev/null || echo "$marker"
+} >"$tmp"
+mv "$tmp" "$cfg"
+echo "aws-config-sync: $cfg updated from platform/infra"
