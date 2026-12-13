@@ -38,8 +38,11 @@ without asking; run gitleaks on staged changes before every commit.
 
 ## Shell: lean-ctx and AWS
 
-- Shell commands run through lean-ctx. When it refuses anything (a command, a path, an edit), stop,
-  read `guides/lean-ctx.md`, and ask the user; reaching the same result another way is off limits.
-- Run `aws` through native Bash only: the per-action allow/ask rules in `~/.claude/settings.json`
-  gate that tool and `ctx_shell` would skip them. Ask before any call that returns secret values
-  (`secretsmanager get-secret-value`, `ssm get-parameter --with-decryption`).
+- Every shell command runs through lean-ctx, `aws`, `terragrunt` and `tofu` included; adapt the
+  command to its rules (`guides/lean-ctx.md`). When it refuses anything (a command, a path, an
+  edit), stop and ask the user; reaching the same result another way is off limits.
+- Read-only AWS and Terraform subcommands are allowlisted; anything else raises a lean-ctx
+  approval dialog. The dialog does not replace asking: applies, imports, state moves, destroys and
+  AWS writes still need the user's go-ahead in chat first, after they have seen the full plan.
+- Ask before any call that returns secret values (`secretsmanager get-secret-value`,
+  `ssm get-parameter --with-decryption`).
