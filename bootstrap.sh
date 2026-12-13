@@ -67,11 +67,21 @@ install_awscli() {
     rm -rf "$tmp"
 }
 
+# Default OpenTofu/Terragrunt versions for tenv (repos override them with version files).
+# tenv verifies each download against the upstream checksums and signatures.
+install_tf_defaults() {
+    "$BIN/tenv" tofu install "$TOFU_VERSION" >/dev/null
+    "$BIN/tenv" tofu use "$TOFU_VERSION" >/dev/null
+    "$BIN/tenv" tg install "$TERRAGRUNT_VERSION" >/dev/null
+    "$BIN/tenv" tg use "$TERRAGRUNT_VERSION" >/dev/null
+}
+
 install_tools() {
     install_tool nvim "$NVIM_VERSION" "$NVIM_URL" "$NVIM_SHA256" nvim-linux-x86_64/bin/nvim
     install_tool starship "$STARSHIP_VERSION" "$STARSHIP_URL" "$STARSHIP_SHA256" starship
     install_tool fzf "$FZF_VERSION" "$FZF_URL" "$FZF_SHA256" fzf
-    install_tool tofu "$TOFU_VERSION" "$TOFU_URL" "$TOFU_SHA256" tofu
+    install_tool tenv "$TENV_VERSION" "$TENV_URL" "$TENV_SHA256" tenv tofu terragrunt
+    install_tf_defaults
     install_tool gitleaks "$GITLEAKS_VERSION" "$GITLEAKS_URL" "$GITLEAKS_SHA256" gitleaks
     install_tool go "$GO_VERSION" "$GO_URL" "$GO_SHA256" go/bin/go go/bin/gofmt
     install_tool uv "$UV_VERSION" "$UV_URL" "$UV_SHA256" \
