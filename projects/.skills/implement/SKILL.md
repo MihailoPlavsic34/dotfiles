@@ -9,11 +9,14 @@ disable-model-invocation: true
    ambiguous, or a blocker is still open, ask.
 2. **Branch.** On the default branch, create `<issue-number>-<slug>` (local tickets:
    `dotfiles-<NN>-<slug>`). Never commit the ticket to the default branch directly.
-3. **Build in units** with the `tdd` skill: each acceptance criterion gets a check that fails
+3. **Bug tickets: find the cause first** with the `diagnose` skill. Its saved repro becomes the
+   first failing check.
+4. **Build in units** with the `tdd` skill: each acceptance criterion gets a check that fails
    first and passes after. Read the guides the work touches first (`guides/terraform.md` for infra).
-4. **Commit each green unit.** Message: what changed and why, then `Refs #<n>`.
-5. **Review.** Run `/code-review` on the branch and commit the fixes on top.
-6. **Report** the evidence from `tdd`, the commits, and what is left. Push, open a PR
-   (`Closes #<n>`) or run an apply only after the user says so.
+5. **Commit each green unit.** Message: what changed and why, then `Refs #<n>`.
+6. **Review on two axes, reported separately.** `/code-review` for bugs, then the `spec-review`
+   skill against the ticket. Fix what either finds, commit on top, and rerun `spec-review`.
+7. **Report** the `tdd` evidence, the `spec-review` table, the commits, and what is left. Push,
+   open a PR (`Closes #<n>`) or run an apply only after the user says so.
 
 Adapted from mattpocock/skills (MIT). See `../NOTICE.md`.

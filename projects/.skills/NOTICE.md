@@ -4,7 +4,7 @@ Skills in this folder adapt work from these MIT-licensed projects.
 
 ## mattpocock/skills
 
-Used in: handoff, grill-me, to-spec, to-tickets, implement, triage.
+Used in: handoff, grill-me, to-spec, to-tickets, implement, triage, spec-review.
 Source: https://github.com/mattpocock/skills
 
 ```
@@ -34,7 +34,7 @@ SOFTWARE.
 ## pstack by Lauren Tan (cursor/plugins)
 
 Used in: unslop, tdd, principle-prove-it-works, principle-sequence-verifiable-units,
-principle-test-behavior-not-implementation, verify-recipe.
+principle-test-behavior-not-implementation, verify-recipe, diagnose, spec-review.
 Source: https://github.com/cursor/plugins/tree/main/pstack
 
 ```
