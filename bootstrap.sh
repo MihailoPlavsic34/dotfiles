@@ -2,12 +2,13 @@
 # Sets up an Ubuntu 24.04 machine from this dotfiles repo checked out in ~. Safe to re-run: every
 # step checks before acting. In: setup/apt.txt, setup/versions.env.
 # IO: sudo apt, network downloads (sha256-verified), writes ~/.local, ~/.nvm, ~/.tmux, nvim's
-# plugin dir, login shell; runs gh auth and ~/projects/bin/* interactively when needed.
+# plugin dir, ~/go/bin, ~/.claude, ~/.claude.json, login shell; runs gh auth and ~/projects/bin/*
+# interactively when needed.
 set -euo pipefail
 
 OPT="$HOME/.local/opt"
 BIN="$HOME/.local/bin"
-# shellcheck source=setup/versions.env
+# shellcheck source-path=SCRIPTDIR source=setup/versions.env
 source "$HOME/setup/versions.env"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -91,7 +92,48 @@ install_tools() {
     install_tool kubectl "$KUBECTL_VERSION" "$KUBECTL_URL" "$KUBECTL_SHA256" kubectl
     install_tool helm "$HELM_VERSION" "$HELM_URL" "$HELM_SHA256" linux-amd64/helm
     install_tool flux "$FLUX_VERSION" "$FLUX_URL" "$FLUX_SHA256" flux
+    install_tool lean-ctx "$LEANCTX_VERSION" "$LEANCTX_URL" "$LEANCTX_SHA256" lean-ctx
     install_awscli
+    install_claude
+    install_mcp_gopls
+}
+
+# Claude Code installs itself (~/.local/share/claude, ~/.local/bin/claude) from the pinned binary.
+# Skipped once any version is present: it updates itself, and a re-run must not downgrade it.
+install_claude() {
+    [[ -x $BIN/claude ]] && return
+    log "claude $CLAUDE_VERSION"
+    local tmp
+    tmp=$(mktemp -d)
+    fetch_verified "$CLAUDE_URL" "$CLAUDE_SHA256" "$tmp/claude"
+    chmod +x "$tmp/claude"
+    "$tmp/claude" install "$CLAUDE_VERSION" >/dev/null
+    rm -rf "$tmp"
+}
+
+install_mcp_gopls() {
+    "$BIN/go" version -m "$HOME/go/bin/mcp-gopls" 2>/dev/null |
+        grep -qE "mod\s+github.com/hloiseau/mcp-gopls/v2\s+$MCP_GOPLS_VERSION\s" && return
+    log "mcp-gopls $MCP_GOPLS_VERSION"
+    "$BIN/go" install "github.com/hloiseau/mcp-gopls/v2/cmd/mcp-gopls@$MCP_GOPLS_VERSION"
+}
+
+# Claude Code setup that lives outside the tracked files: skill links, and the user-scope MCP
+# servers in ~/.claude.json (added once each). claude.ai connectors (Gmail, Drive, Calendar, Docs)
+# come with the account login. Rules, CLAUDE.md and ~/.config/lean-ctx/config.toml are tracked.
+setup_claude() {
+    mkdir -p "$HOME/.claude/skills"
+    local skill
+    for skill in "$HOME/projects/.skills"/*/; do
+        ln -sfn "${skill%/}" "$HOME/.claude/skills/$(basename "$skill")"
+    done
+    local claude="$BIN/claude"
+    "$claude" mcp get lean-ctx >/dev/null 2>&1 ||
+        "$claude" mcp add -s user lean-ctx -- "$BIN/lean-ctx"
+    "$claude" mcp get mcp-gopls >/dev/null 2>&1 ||
+        "$claude" mcp add -s user mcp-gopls -- "$HOME/go/bin/mcp-gopls"
+    "$claude" mcp get opentofu >/dev/null 2>&1 ||
+        "$claude" mcp add -s user --transport http opentofu https://mcp.opentofu.org/mcp
 }
 
 # Clones url ($1) into dir ($3) if missing and checks out ref ($2).
@@ -106,7 +148,7 @@ git_pinned() {
 
 install_node() {
     if [[ -d $HOME/.nvm && ! -d $HOME/.nvm/.git ]]; then
-        log "~/.nvm exists without git; leaving it as is"
+        log "$HOME/.nvm exists without git; leaving it as is"
     else
         git_pinned https://github.com/nvm-sh/nvm.git "$NVM_REF" "$HOME/.nvm"
     fi
@@ -128,19 +170,27 @@ install_tmux_plugins() {
 }
 
 # A headless start installs the plugins (vim.pack, at the nvim-pack-lock.json revisions), then
-# waits for the nvim config to install tree-sitter-cli and the base treesitter parsers.
+# waits for the nvim config to install tree-sitter-cli and the base treesitter parsers. A second
+# one installs the Mason tools listed in lsp.lua (shellcheck, shfmt) when any is missing.
 install_nvim_plugins() {
     log "nvim plugins (vim.pack) + treesitter parsers"
     timeout 600 "$BIN/nvim" --headless \
         -c 'lua vim.wait(300000, function() return vim.g.mihailo_ts_ready end, 500)' \
         -c 'qa' >/dev/null 2>&1 ||
         log "nvim setup reported errors; open nvim and check :messages"
+    local mason="$HOME/.local/share/nvim/mason/bin"
+    [[ -x $mason/shellcheck && -x $mason/shfmt ]] && return
+    log "nvim Mason tools"
+    timeout 600 "$BIN/nvim" --headless \
+        -c 'exe "MasonInstall " . join(g:mihailo_mason_tools)' \
+        -c 'qa' >/dev/null 2>&1 ||
+        log "Mason tool install failed; run :MasonInstall shellcheck shfmt in nvim"
 }
 
 # Creates ~/.zshrc.local (untracked machine-local values) from the template once.
 install_local_env() {
     [[ -f $HOME/.zshrc.local ]] && return
-    log "~/.zshrc.local from template: fill in the values"
+    log "$HOME/.zshrc.local from template: fill in the values"
     cp "$HOME/setup/zshrc.local.example" "$HOME/.zshrc.local"
 }
 
@@ -167,11 +217,6 @@ run_project_scripts() {
     if gh auth status >/dev/null 2>&1; then "$bin/clone-projects"; else log "skip clone (gh not logged in)"; fi
     local backup="$HOME/projects/platform/infra/bin/backup"
     [[ -x $backup ]] && ln -sfn "$backup" "$BIN/backup"
-    mkdir -p "$HOME/.claude/skills"
-    local skill
-    for skill in "$HOME/projects/.skills"/*/; do
-        ln -sfn "${skill%/}" "$HOME/.claude/skills/$(basename "$skill")"
-    done
     "$bin/aws-config-sync"
     if [[ -t 0 ]] && "$HOME/bin/aws-sso-login" org-admin; then
         "$bin/sops-key-sync"
@@ -186,6 +231,7 @@ main() {
     install_node
     install_tmux_plugins
     install_nvim_plugins
+    setup_claude
     install_local_env
     set_login_shell
     github_auth

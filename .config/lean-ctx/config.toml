@@ -1,0 +1,52 @@
+permission_inheritance = "on"
+shell_allowlist_extra = [
+    "docker",
+    "android",
+    "bc",
+    "emulator",
+    "adb",
+    "claude",
+    "tmux",
+    "gradle",
+    "gitleaks",
+    "backup",
+    "nvim",
+    "aws --version",
+    "aws sts get-caller-identity *",
+    "aws s3 ls *",
+    "aws s3api head-object *",
+    "aws s3api list-objects-v2 *",
+    "aws budgets describe-budgets *",
+    "aws organizations list-accounts *",
+    "aws organizations describe-organization *",
+    "terragrunt --version",
+    "terragrunt plan *",
+    "terragrunt validate *",
+    "terragrunt output *",
+    "terragrunt hcl fmt *",
+    "tofu show *",
+    "tofu fmt *",
+    "tofu validate *",
+    "backup ls *",
+    "backup list *",
+    "terragrunt show *",
+    "journalctl",
+]
+allow_paths = [
+    "/home/mihailo/.config/lean-ctx",
+    "/home/mihailo/.local",
+    "/home/mihailo/.config",
+    "/tmp",
+    "/home/mihailo/.gitignore",
+    "/home/mihailo/.zshrc",
+    "/home/mihailo/.pre-commit-config.yaml",
+    "/home/mihailo/.skills",
+]
+
+[setup]
+agents = [
+    "claude",
+    "copilot",
+    "neovim",
+    "vscode",
+]

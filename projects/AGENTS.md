@@ -13,7 +13,7 @@ matching file is opened, through symlinks in `~/.claude/rules/`; the `paths:` fr
 | Guide | Read before |
 |---|---|
 | `guides/terraform.md` | writing or reviewing Terraform/OpenTofu/Terragrunt (`*.tf`, `*.hcl`, `*.tfvars`), and any commit touching infra |
-| `guides/lean-ctx.md` | asking the user after lean-ctx refused a command, path or edit |
+| `~/guides/lean-ctx.md` | asking the user after lean-ctx refused a command, path or edit |
 
 A guide is the short form; each names the full source to read when a case isn't covered.
 
@@ -39,7 +39,7 @@ without asking; run gitleaks on staged changes before every commit.
 ## Shell: lean-ctx and AWS
 
 - Every shell command runs through lean-ctx, `aws`, `terragrunt` and `tofu` included; adapt the
-  command to its rules (`guides/lean-ctx.md`). When it refuses anything (a command, a path, an
+  command to its rules (`~/guides/lean-ctx.md`). When it refuses anything (a command, a path, an
   edit), stop and ask the user; reaching the same result another way is off limits.
 - Read-only AWS and Terraform subcommands are allowlisted; anything else raises a lean-ctx
   approval dialog. The dialog does not replace asking: applies, imports, state moves, destroys and

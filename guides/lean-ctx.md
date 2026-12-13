@@ -38,6 +38,9 @@ If unsure, ask for a one-time run: an allowlist entry is permanent.
 
 **`lean-ctx allow-path <file-or-dir>`** for a protected path. It accepts single files, so ask for
 the one file (e.g. `~/.gitignore`), never `~` or a dot dir with credentials (`~/.ssh`, `~/.aws`).
+Directory scans (`ctx_search`, `ctx_glob`, `ctx_tree`) are refused on broad dirs such as
+`~/.config/nvim` even when single-file reads there work: ask for
+`lean-ctx allow-path <that dir>` instead of listing it another way (`git ls-files`, `ls`).
 
 ## Approval dialog
 

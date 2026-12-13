@@ -1,6 +1,7 @@
 -- LSP on the built-in vim.lsp (nvim 0.11+): Mason installs the servers and mason-lspconfig enables every
 -- installed one; nvim-lspconfig supplies their base configs, merged with the overrides below.
--- IO: Mason downloads missing servers on interactive start (mason-lspconfig skips this when headless).
+-- IO: Mason downloads missing servers and mihailo_mason_tools on interactive start (UIEnter);
+-- bootstrap.sh installs the tools headless with :MasonInstall.
 -- Neovim already maps K, [d, ]d, grn, gra, grr, gri, grt, gO and <C-s> on attach; the rest is in LspAttach.
 require('mason').setup({
 	registries = {
@@ -13,6 +14,21 @@ require('mason-lspconfig').setup({
 		'pyright', 'rust_analyzer', 'yamlls', 'dockerls', 'bashls', 'terraformls', 'terragrunt_ls',
 		'gopls', 'html', 'htmx', 'ts_ls', 'jsonls', 'sqls', 'lua_ls',
 	},
+})
+
+-- Non-LSP Mason packages: bashls runs shellcheck for diagnostics and shfmt for formatting.
+vim.g.mihailo_mason_tools = { 'shellcheck', 'shfmt' }
+vim.api.nvim_create_autocmd('UIEnter', {
+	once = true,
+	callback = function()
+		local registry = require('mason-registry')
+		registry.refresh(function()
+			for _, name in ipairs(vim.g.mihailo_mason_tools) do
+				local pkg = registry.get_package(name)
+				if not pkg:is_installed() then pkg:install() end
+			end
+		end)
+	end,
 })
 
 vim.lsp.config('*', {

@@ -9,6 +9,7 @@
 !/bootstrap.sh
 !/.zshrc
 !/.pre-commit-config.yaml
+!/guides/
 
 !/bin/
 !/setup/
@@ -23,6 +24,9 @@
 /.config/ghostty/*
 !/.config/ghostty/config
 !/.config/starship.toml
+!/.config/lean-ctx/
+/.config/lean-ctx/*
+!/.config/lean-ctx/config.toml
 
 !/.claude/
 /.claude/*
