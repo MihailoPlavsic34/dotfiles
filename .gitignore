@@ -27,6 +27,7 @@
 !/.claude/
 /.claude/*
 !/.claude/CLAUDE.md
+!/.claude/rules/
 
 !/projects/
 /projects/*
@@ -35,6 +36,7 @@
 !/projects/projects.txt
 !/projects/bin/
 !/projects/.skills/
+!/projects/guides/
 
 # never tracked, even inside allowlisted dirs
 Session.vim

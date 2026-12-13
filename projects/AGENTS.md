@@ -1,20 +1,23 @@
 # ~/projects — workspace instructions for agents
 
-Root of all local projects. Rules here apply to every repo below; a repo's own `AGENTS.md` adds to
-them and wins on conflict. Layout, project index and infra conventions: see the sections added as
-the workspace migration lands (`projects.yaml`, `platform/infra`).
+Root of all local projects, grouped as `platform/`, `apps/`, `labs/`, `oss/`, `archive/`
+(index: `projects.txt`). Rules here apply to every repo below; a repo's own `AGENTS.md` adds to
+them and wins on conflict.
 
-## Terraform / OpenTofu: state never goes into git, tfvars do (without secrets)
+## Guides: read only the one the task needs
 
-`*.tfstate*` files stay local only: state holds passwords, keys and certs in plain text. Every
-repo's `.gitignore` covers them; before any commit or push, check with `git check-ignore -v`.
-Never delete a local state file without asking: it may be the only record of live resources. New
-infra uses the remote S3 backend, so this applies to legacy local state.
+This file holds only what applies to every task. Topic rules live in `guides/`; read a guide
+before you start work it covers, and not otherwise. (Claude Code loads them by itself when a
+matching file is opened, through symlinks in `~/.claude/rules/`; the `paths:` frontmatter says which.)
 
-`*.tfvars` **are committed** (regions, names, sizes, account layout), so CI can run the same
-config later. They must never contain secrets. Secrets go in `TF_VAR_*` env vars (from
-`~/.zshrc.local`, later CI secrets), or a `secrets.auto.tfvars` that stays gitignored, or SOPS.
-Personal data (emails) is treated like a secret. Run gitleaks on staged changes before every commit.
+| Guide | Read before |
+|---|---|
+| `guides/terraform.md` | writing or reviewing Terraform/OpenTofu/Terragrunt (`*.tf`, `*.hcl`, `*.tfvars`), and any commit touching infra |
+
+A guide is the short form; each names the full source to read when a case isn't covered.
+
+Always, guide or not: never commit `*.tfstate*`, secrets or emails; never delete a local state file
+without asking; run gitleaks on staged changes before every commit.
 
 ## Shell commands and the lean-ctx allowlist
 
