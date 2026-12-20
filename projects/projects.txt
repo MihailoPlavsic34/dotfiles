@@ -3,6 +3,8 @@
 
 # platform — org-level infra shared by all projects
 platform/infra                               git@github.com:MihailoPlavsic34/platform-infra.git                      yes
+platform/homelab                             git@github.com:MihailoPlavsic34/homelab.git                             yes
+platform/homelab-flux                        git@github.com:MihailoPlavsic34/homelab-flux.git                        yes
 
 # apps — active products (+ their <name>-infra repos)
 apps/gym-tracker                             git@github.com:MihailoPlavsic34/gym-tracker.git                         yes

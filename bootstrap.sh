@@ -96,6 +96,7 @@ install_tools() {
     install_awscli
     install_claude
     install_mcp_gopls
+    install_pre_commit
 }
 
 # Claude Code installs itself (~/.local/share/claude, ~/.local/bin/claude) from the pinned binary.
@@ -116,6 +117,14 @@ install_mcp_gopls() {
         grep -qE "mod\s+github.com/hloiseau/mcp-gopls/v2\s+$MCP_GOPLS_VERSION\s" && return
     log "mcp-gopls $MCP_GOPLS_VERSION"
     "$BIN/go" install "github.com/hloiseau/mcp-gopls/v2/cmd/mcp-gopls@$MCP_GOPLS_VERSION"
+}
+
+# pre-commit as a uv tool in ~/.local/bin; clone-projects runs `pre-commit install` in each repo
+# that has a .pre-commit-config.yaml.
+install_pre_commit() {
+    "$BIN/pre-commit" --version 2>/dev/null | grep -qx "pre-commit $PRE_COMMIT_VERSION" && return
+    log "pre-commit $PRE_COMMIT_VERSION"
+    "$BIN/uv" tool install --force "pre-commit==$PRE_COMMIT_VERSION" >/dev/null
 }
 
 # Claude Code setup that lives outside the tracked files: skill links, the user-scope MCP servers
@@ -179,7 +188,7 @@ install_tmux_plugins() {
 
 # A headless start installs the plugins (vim.pack, at the nvim-pack-lock.json revisions), then
 # waits for the nvim config to install tree-sitter-cli and the base treesitter parsers. A second
-# one installs the Mason tools listed in lsp.lua (shellcheck, shfmt) when any is missing.
+# one installs the Mason tools listed in lsp.lua when any of them is missing (keep both lists equal).
 install_nvim_plugins() {
     log "nvim plugins (vim.pack) + treesitter parsers"
     timeout 600 "$BIN/nvim" --headless \
@@ -187,12 +196,14 @@ install_nvim_plugins() {
         -c 'qa' >/dev/null 2>&1 ||
         log "nvim setup reported errors; open nvim and check :messages"
     local mason="$HOME/.local/share/nvim/mason/bin"
-    [[ -x $mason/shellcheck && -x $mason/shfmt ]] && return
+    local tool absent=0
+    for tool in shellcheck shfmt tflint yamllint; do [[ -x $mason/$tool ]] || absent=1; done
+    ((absent)) || return 0
     log "nvim Mason tools"
     timeout 600 "$BIN/nvim" --headless \
         -c 'exe "MasonInstall " . join(g:mihailo_mason_tools)' \
         -c 'qa' >/dev/null 2>&1 ||
-        log "Mason tool install failed; run :MasonInstall shellcheck shfmt in nvim"
+        log "Mason tool install failed; run :MasonInstall shellcheck shfmt tflint yamllint in nvim"
 }
 
 # Creates ~/.zshrc.local (untracked machine-local values) from the template once.

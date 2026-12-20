@@ -16,8 +16,9 @@ require('mason-lspconfig').setup({
 	},
 })
 
--- Non-LSP Mason packages: bashls runs shellcheck for diagnostics and shfmt for formatting.
-vim.g.mihailo_mason_tools = { 'shellcheck', 'shfmt' }
+-- Non-LSP Mason packages: bashls runs shellcheck and shfmt; pre-commit hooks also use tflint and yamllint.
+-- bootstrap.sh checks the same list.
+vim.g.mihailo_mason_tools = { 'shellcheck', 'shfmt', 'tflint', 'yamllint' }
 vim.api.nvim_create_autocmd('UIEnter', {
 	once = true,
 	callback = function()

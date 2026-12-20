@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Clones every repo in ~/projects/projects.txt marked `yes` into its path; existing dirs are skipped.
+# Clones every repo in ~/projects/projects.txt marked `yes` into its path (existing dirs are kept),
+# then installs the git pre-commit hook in each one that has a .pre-commit-config.yaml.
 # In: projects.txt lines "<path under ~/projects> <git url> <yes|no>" (# comments allowed).
-# IO: reads the list, runs git clone over the network.
+# IO: reads the list, runs git clone over the network, writes .git/hooks/pre-commit.
 set -euo pipefail
 
 root="$HOME/projects"
@@ -11,8 +12,13 @@ list="$root/projects.txt"
 while read -r path url clone _; do
     [[ -z ${path:-} || $path == \#* || ${clone:-no} != yes ]] && continue
     dest="$root/$path"
-    if [[ -d $dest ]]; then continue; fi
-    echo "clone $path"
-    mkdir -p "$(dirname "$dest")"
-    git clone -q "$url" "$dest"
+    if [[ ! -d $dest ]]; then
+        echo "clone $path"
+        mkdir -p "$(dirname "$dest")"
+        git clone -q "$url" "$dest"
+    fi
+    if [[ -f $dest/.pre-commit-config.yaml && ! -f $dest/.git/hooks/pre-commit ]] && command -v pre-commit >/dev/null; then
+        echo "pre-commit hook in $path"
+        (cd "$dest" && pre-commit install >/dev/null)
+    fi
 done <"$list"
