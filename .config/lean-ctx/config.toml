@@ -31,6 +31,7 @@ shell_allowlist_extra = [
     "backup list *",
     "terragrunt show *",
     "journalctl",
+    "starship",
 ]
 allow_paths = [
     "/home/mihailo/.config/lean-ctx",
