@@ -21,7 +21,7 @@ install_apt() {
     [[ ${#missing[@]} -eq 0 ]] && return
     log "apt: ${missing[*]}"
     sudo apt-get update -qq
-    sudo apt-get install -y -qq "${missing[@]}"
+    sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq "${missing[@]}"
 }
 
 # Downloads url ($1) to file ($3); fails unless its sha256 equals $2.
@@ -151,7 +151,9 @@ setup_claude() {
         "$claude" mcp add -s user --transport http opentofu https://mcp.opentofu.org/mcp
     "$BIN/lean-ctx" claude-mod status 2>/dev/null | grep -q ': installed' ||
         "$BIN/lean-ctx" claude-mod install
-    local installed plugin
+    local installed plugin marketplaces
+    marketplaces=$("$claude" plugin marketplace list 2>/dev/null)
+    grep -qF pane-notify <<<"$marketplaces" || "$claude" plugin marketplace add T-MSD/pane-notify
     installed=$("$claude" plugin list 2>/dev/null)
     for plugin in lean-ctx@lean-ctx pyright-lsp@claude-plugins-official pane-notify@pane-notify; do
         grep -qF "$plugin" <<<"$installed" || "$claude" plugin install "$plugin"
