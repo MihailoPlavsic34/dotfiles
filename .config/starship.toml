@@ -14,12 +14,17 @@ $nodejs\
 $rust\
 $golang\
 $php\
-$kubernetes\
-$aws\
 [](fg:#212736 bg:#1d2230)\
 $time\
 [ ](fg:#1d2230)\
+$fill\
+$kubernetes\
+$aws\
 \n$character"""
+
+# pushes the cluster and AWS profile to the right edge
+[fill]
+symbol = " "
 
 [directory]
 style = "fg:#e3e5e5 bg:#769ff0"
@@ -66,14 +71,14 @@ format = '[[ $symbol ($version) ](fg:#769ff0 bg:#212736)]($style)'
 [kubernetes]
 disabled = false
 symbol = "☸"
-style = "bg:#212736"
-format = '[[ $symbol $context(/$namespace) ](fg:#9ece6a bg:#212736)]($style)'
+style = "fg:#326ce5"
+format = '[$symbol]($style) [$context(/$namespace)](fg:#a0a9cb) '
 
 # AWS_PROFILE, set by awslogin; hidden when no profile is chosen
 [aws]
 symbol = "☁"
-style = "bg:#212736"
-format = '([[ $symbol $profile ](fg:#e0af68 bg:#212736)]($style))'
+style = "fg:#ff9900"
+format = '( [$symbol]($style) [$profile](fg:#a0a9cb) )'
 
 [time]
 disabled = false

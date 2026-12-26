@@ -53,9 +53,6 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-# setup fzf
-if command -v fzf >/dev/null; then source <(fzf --zsh); elif [ -f ~/.fzf.zsh ]; then source ~/.fzf.zsh; fi
-
 # setup tenv
 export TENV_AUTO_INSTALL=true
 
@@ -69,6 +66,10 @@ bindkey "3D" backward-word
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
 export PATH=$PATH:$HOME/go/bin
 export PATH="$HOME/.local/bin:$PATH"
+
+# setup fzf (ctrl+r); after PATH, so the key bindings and the fzf they run are the same version
+if command -v fzf >/dev/null; then source <(fzf --zsh); elif [ -f ~/.fzf.zsh ]; then source ~/.fzf.zsh; fi
+
 # lean-ctx shell hook — begin
 if [ -f "$HOME/.config/lean-ctx/shell-hook.zsh" ]; then
 . "$HOME/.config/lean-ctx/shell-hook.zsh"
