@@ -92,6 +92,11 @@ install_tools() {
     install_tool kubectl "$KUBECTL_VERSION" "$KUBECTL_URL" "$KUBECTL_SHA256" kubectl
     install_tool helm "$HELM_VERSION" "$HELM_URL" "$HELM_SHA256" linux-amd64/helm
     install_tool flux "$FLUX_VERSION" "$FLUX_URL" "$FLUX_SHA256" flux
+    install_tool kubectx "$KUBECTX_VERSION" "$KUBECTX_URL" "$KUBECTX_SHA256" kubectx
+    install_tool kubens "$KUBECTX_VERSION" "$KUBENS_URL" "$KUBENS_SHA256" kubens
+    install_tool kubelogin "$KUBELOGIN_VERSION" "$KUBELOGIN_URL" "$KUBELOGIN_SHA256" kubelogin
+    ln -sfn "$OPT/kubelogin-$KUBELOGIN_VERSION/kubelogin" "$BIN/kubectl-oidc_login"
+    install_tool talosctl "$TALOSCTL_VERSION" "$TALOSCTL_URL" "$TALOSCTL_SHA256" talosctl
     install_tool lean-ctx "$LEANCTX_VERSION" "$LEANCTX_URL" "$LEANCTX_SHA256" lean-ctx
     install_awscli
     install_claude
@@ -229,7 +234,8 @@ github_auth() {
 }
 
 # Clones the projects, then makes AWS and SOPS usable: ~/.aws/config from platform/infra, an SSO
-# session (browser login only when needed), and each project's age key from SSM. Each step skips
+# session (browser login only when needed), each project's age key from SSM, and kubectl's Google
+# login to the homelab (first time only; needs Tailscale with accepted routes). Each step skips
 # itself when its prerequisite (gh login, platform/infra, filled-in ~/.zshrc.local) is missing.
 run_project_scripts() {
     local bin="$HOME/projects/bin"
@@ -239,8 +245,10 @@ run_project_scripts() {
     "$bin/aws-config-sync"
     if [[ -t 0 ]] && "$HOME/bin/aws-sso-login" org-admin; then
         "$bin/sops-key-sync"
+        [[ -f $HOME/.kube/homelab ]] || "$bin/kubectl-login" ||
+            log "skip kubectl login (connect Tailscale, then run: kubectl-login)"
     else
-        log "skip AWS login + SOPS keys (fill in ~/.zshrc.local, then run: awslogin && sops-key-sync)"
+        log "skip AWS login, SOPS keys, kubectl login (fill in ~/.zshrc.local, then run: awslogin && sops-key-sync && kubectl-login)"
     fi
 }
 

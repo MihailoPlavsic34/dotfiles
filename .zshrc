@@ -9,6 +9,7 @@ alias tg='terragrunt'
 alias tgf='terragrunt'
 alias tf='tofu'
 alias kc='kubectx'
+alias kx='kubens'
 
 # setup PATH
 export PATH=$PATH:/usr/local/go/bin
@@ -34,6 +35,9 @@ export PATH="$PATH:$ANDROID_HOME/emulator"
 
 export XDG_DATA_DIRS=$XDG_DATA_DIRS:/var/lib/flatpak/exports/share
 export XDG_DATA_DIRS=$XDG_DATA_DIRS:$HOME/.local/share/flatpak/exports/share
+
+# setup KUBECONFIG: all clusters at once, switch with kc. homelab is the Google login (kubectl-login).
+export KUBECONFIG="$HOME/.kube/config:$HOME/.kube/homelab"
 
 # setup HISTORY
 HISTFILE="$HOME/.zsh_history"

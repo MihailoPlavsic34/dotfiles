@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Sets kubectl up for the homelab with a Google login, and signs in. Run by bootstrap.sh, which also
+# installs kubelogin (kubectl-oidc_login). How it works: platform/homelab/docs/kubectl-login.md.
+# The Google client secret comes from a pipe, else from AWS if signed in, else it asks.
+# Writes ~/.kube/homelab (not secret) and ~/.kube/homelab-client-secret (0600); replaces older ones.
+# The cluster's CA comes from the API server itself. It is compared with the admin kubeconfig if this
+# machine has one; otherwise compare the printed fingerprint once.
+# IO: AWS SSM, Kubernetes API over Tailscale, platform/homelab/config/lab.hcl, the two files, browser.
+set -euo pipefail
+
+homelab=$HOME/projects/platform/homelab
+lab=$homelab/config/lab.hcl
+[[ -f $lab ]] || {
+    echo "no $lab: run clone-projects" >&2; exit 1
+}
+fact() { sed -nE "s/^ *$1 *= *\"([^\"]+)\".*/\1/p" "$lab"; }
+vip=$(fact api_vip)
+issuer=$(fact issuer_url)
+client_id=$(fact client_id)
+kubeconfig=$HOME/.kube/homelab
+secret_file=$HOME/.kube/homelab-client-secret
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+aws_secret() {
+    aws ssm get-parameter --profile homelab-secrets --region eu-central-1 --with-decryption \
+        --name /homelab/k8s/auth/google-client-secret --query Parameter.Value --output text 2>/dev/null
+}
+
+[[ -n $vip && -n $issuer && -n $client_id ]] || fail "api_vip, issuer_url or client_id is missing in $lab."
+command -v kubectl-oidc_login >/dev/null || fail "kubelogin is not installed: run ~/bootstrap.sh."
+
+# The server sends its own certificate first and the CA that signed it second.
+ca=$(openssl s_client -connect "$vip:6443" -showcerts </dev/null 2>/dev/null |
+    awk '/BEGIN CERT/ { n++ } n == 2 { print } n == 2 && /END CERT/ { exit }') || true
+[[ -n $ca ]] || fail "No answer from $vip:6443. Is Tailscale on, with its routes accepted?"
+
+fingerprint() { openssl x509 -noout -fingerprint -sha256; }
+admin=$homelab/out/talos/kubeconfig
+if [[ -f $admin ]]; then
+    known=$(sed -nE 's/^ *certificate-authority-data: *([^ ]+).*/\1/p' "$admin" | openssl base64 -d -A | fingerprint)
+    [[ $known == "$(fingerprint <<<"$ca")" ]] ||
+        fail "the CA is not the one in $admin. Was the cluster rebuilt? If not, something is in between."
+    echo "The cluster's CA is the one in $admin."
+fi
+
+secret=
+[[ -t 0 ]] || secret=$(cat)
+[[ -n $secret ]] || secret=$(aws_secret) || true
+if [[ -z $secret && -t 0 ]]; then
+    read -rsp "Google client secret: " secret
+    echo >&2
+fi
+[[ -n $secret ]] || fail "Empty secret, nothing written."
+
+umask 077
+mkdir -p "$HOME/.kube"
+printf %s "$secret" >"$secret_file"
+cat >"$kubeconfig" <<EOF
+apiVersion: v1
+kind: Config
+clusters:
+  - name: homelab
+    cluster:
+      server: https://$vip:6443
+      certificate-authority-data: $(base64 <<<"$ca" | tr -d '\n')
+contexts:
+  - name: homelab
+    context:
+      cluster: homelab
+      user: google
+current-context: homelab
+users:
+  - name: google
+    user:
+      exec:
+        apiVersion: client.authentication.k8s.io/v1
+        interactiveMode: Never
+        command: sh
+        args:
+          - -c
+          - >-
+            exec kubectl-oidc_login get-token
+            --oidc-issuer-url=$issuer
+            --oidc-client-id=$client_id
+            --oidc-client-secret="\$(cat "\$HOME/.kube/homelab-client-secret")"
+            --oidc-extra-scope=email
+            --listen-address=127.0.0.1:8000
+            --token-cache-storage=keyring
+EOF
+chmod 600 "$kubeconfig" "$secret_file"
+
+echo "Wrote $kubeconfig. The cluster's CA:"
+fingerprint <<<"$ca"
+echo "Signing in: your browser may open. You have 3 minutes."
+kubectl --kubeconfig "$kubeconfig" auth whoami || fail "the sign-in did not work: see the skill kubectl-login in platform/homelab."
