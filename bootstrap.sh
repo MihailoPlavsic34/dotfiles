@@ -13,6 +13,25 @@ source "$HOME/setup/versions.env"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 
+# Shows which process holds apt's lock and offers to stop it when it is Ubuntu's background updater.
+# Never stops it while dpkg runs: that can leave packages half installed. The updater ignores a
+# normal stop while it calculates, hence kill -9. IO: sudo fuser and kill, reads the terminal.
+release_apt_lock() {
+    local pid cmd answer
+    pid=$(sudo fuser /var/lib/dpkg/lock-frontend 2>/dev/null | awk '{print $1}') || true
+    [[ -n $pid ]] || return 0
+    cmd=$(ps -o args= -p "$pid") || return 0
+    log "apt is locked by pid $pid, running for $(ps -o etime= -p "$pid" | tr -d ' '): $cmd"
+    if [[ $cmd == *unattended-upgrade* && -t 0 ]] && ! pgrep -x dpkg >/dev/null; then
+        read -rp "It is not installing anything right now. Stop it? [Y/n] " answer
+        if [[ $answer != [nN]* ]] && ! pgrep -x dpkg >/dev/null; then
+            sudo kill -9 "$pid" || true
+            return 0
+        fi
+    fi
+    log "waiting up to 10 minutes for it to finish"
+}
+
 # Installs the packages from setup/apt.txt that are not installed yet.
 install_apt() {
     local wanted missing=()
@@ -20,6 +39,7 @@ install_apt() {
     for p in "${wanted[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
     [[ ${#missing[@]} -eq 0 ]] && return
     log "apt: ${missing[*]}"
+    release_apt_lock
     sudo apt-get update -qq
     sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq "${missing[@]}"
 }
